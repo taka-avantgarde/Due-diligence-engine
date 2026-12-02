@@ -205,7 +205,7 @@ def test_six_language_readme_parity_invariant():
         # Verify Line 1-12 is the URL-only hero block + DoD 5220.22-M / Fernet / ECDSA P-256 guarantee in every README
         first_twelve_lines = "\n".join(content.splitlines()[:12])
         assert content.startswith("## ⚡ "), f"{fname} must start at Line 1 with '## ⚡ ...' URL-only hero heading"
-        assert "https://github.com/Atlas-Associates-Inc/Due-diligence-engine" in first_twelve_lines, (
+        assert "https://github.com/taka-avantgarde/Due-diligence-engine" in first_twelve_lines, (
             f"{fname} must have the bare repository URL in lines 1-6"
         )
         for sec_token in ("0o700", "Fernet", "DoD 5220.22-M", "ECDSA P-256"):
@@ -233,7 +233,7 @@ def test_six_language_readme_parity_invariant():
 
         # Top-of-page 1-Step URL Auto-Execution, dde batch, and v0.6.5 Quiet Luxury palette in all 6 files
         top_section = "\n".join(content.splitlines()[:45])
-        assert "https://github.com/Atlas-Associates-Inc/Due-diligence-engine" in top_section, (
+        assert "https://github.com/taka-avantgarde/Due-diligence-engine" in top_section, (
             f"Missing 1-step repository URL prompt in top section of {fname}"
         )
         assert "dde batch" in content, f"Missing 'dde batch' portfolio command in {fname}"
@@ -2046,8 +2046,9 @@ def test_longinus_v070_patch_parity_and_workflow_pinning():
     )
 
     startup_wf = (_ROOT / ".github" / "workflows" / "example-startup.yml").read_text(encoding="utf-8")
-    assert "Atlas-Associates-Inc/Due-diligence-engine@367ac5cf06a3c92c015264b61f5dd71ecc888e87 # v1.0.0" in startup_wf
-    assert "Atlas-Associates-Inc/Due-diligence-engine@main" not in startup_wf
+    assert "taka-avantgarde/Due-diligence-engine@f8ce82d0698373a7df90fe06eab4468ca438be09 # v1.0.1" in startup_wf
+    assert "taka-avantgarde/Due-diligence-engine@main" not in startup_wf
+    assert ("Atlas-Associates-Inc" + "/Due-diligence-engine") not in startup_wf
 
     security_wf = (_ROOT / ".github" / "workflows" / "security-audit.yml").read_text(encoding="utf-8")
     assert "google/osv-scanner-action/osv-scanner-action@b1d267aea5211fa648d9d442fa64b90dbdcbdd36 # v2.7.0" in security_wf
@@ -2227,4 +2228,31 @@ def test_v101_readme_20lang_full_parity_and_pdf_quiet_luxury_polish() -> None:
         assert len(pt_strings) == 5
         coords = {(round(s.x, 1), round(s.y, 1)) for s in pt_strings}
         assert len(coords) == 5, f"Overlapping point labels in {lang}: {coords}"
+
+
+def test_canonical_repo_url_taka_avantgarde_zero_legacy_refs() -> None:
+    """Ensure all canonical repo URLs point to taka-avantgarde/Due-diligence-engine with zero legacy repo URL refs."""
+    legacy_slug = "Atlas-Associates-Inc" + "/Due-diligence-engine"
+    canonical_slug = "taka-avantgarde/Due-diligence-engine"
+    targets = [
+        "ATLAS.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "SECURITY.md",
+        "pyproject.toml",
+        ".github/workflows/example-startup.yml",
+        "due_diligence_engine/api.py",
+        "due_diligence_engine/prompt/generator.py",
+        "tests/test_zero_drift_invariants.py",
+        "README.md", "README.ja.md", "README.es.md", "README.ar.md",
+        "README.fr.md", "README.de.md", "README.zh.md", "README.zh-tw.md",
+        "README.ko.md", "README.pt.md", "README.it.md", "README.nl.md",
+        "README.id.md", "README.vi.md", "README.th.md", "README.hi.md",
+        "README.tr.md", "README.pl.md", "README.ru.md", "README.sv.md",
+    ]
+    for rel in targets:
+        text = (_ROOT / rel).read_text(encoding="utf-8")
+        assert legacy_slug not in text, f"Legacy repo URL found in {rel}"
+        assert canonical_slug in text, f"Canonical repo URL missing in {rel}"
+
 

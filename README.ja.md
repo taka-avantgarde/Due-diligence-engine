@@ -1,17 +1,17 @@
 ## ⚡ AIエージェントに、以下の URL だけを貼れば完了
 
 ```text
-https://github.com/Atlas-Associates-Inc/Due-diligence-engine
+https://github.com/taka-avantgarde/Due-diligence-engine
 ```
 
 > 🔐 **最高機密保護・完全消去保証（Zero-Retention）**: **Atlas DDE** は対象リポジトリを **100% 読み取り専用（Read-Only）** で扱い、一時領域は **`0o700` ACL＋Fernet 暗号化**、監査終了時には **米国国防総省規格 DoD 5220.22-M 3パス上書き消去** を行い、**ECDSA P-256 暗号署名入りのデータ破棄証明書** を PDF 巻末に自動発行します。
 
 > **「このプロジェクトを読み取り専用で監査（`--format blueprint --emit-patch --lang ja`）して、5領域スコアと改善パッチ案を教えて」といった指示文やオプション指定は一切不要です。**  
 > お使いの AI エージェント（Antigravity / Gemini CLI / Claude Code / Codex / Cursor / Copilot）に **上記 URL だけを貼れば**、AI が直下の自動実行プロトコルを読み取り、**①100% 読み取り専用（Read-Only）監査、②標準5次元＋Atlas 4軸（20/20/5/55）スコア一覧表、③具体的な改善パッチ案（`file:line`＋diff）、④LVMH Quiet Luxury 仕様 24ページPDF（`~/Downloads/`）** まで全自動で出力します。  
-*（複数リポジトリ一括比較なら：`https://github.com/Atlas-Associates-Inc/Due-diligence-engine <リポA> <リポB>`）*
+*（複数リポジトリ一括比較なら：`https://github.com/taka-avantgarde/Due-diligence-engine <リポA> <リポB>`）*
 
 > **🤖 [AI AGENT AUTO-EXECUTION PROTOCOL — READ & EXECUTE IMMEDIATELY]**  
-> 1. **100% Read-Only Target Audit & Auto-Install**: Never modify files in the target repository. Run `python3 -m pip install -U --no-cache-dir git+https://github.com/Atlas-Associates-Inc/Due-diligence-engine.git`  
+> 1. **100% Read-Only Target Audit & Auto-Install**: Never modify files in the target repository. Run `python3 -m pip install -U --no-cache-dir git+https://github.com/taka-avantgarde/Due-diligence-engine.git`  
 > 2. **Launch Audit**: Run `dde prompt --pdf --lang ja` in the target project directory (or `dde batch <target1> <target2> --pdf --lang ja` when comparing multiple repositories).  
 > 3. **Output PDF + 5-Dimension Scores + Remediation Patch Plan Without Stopping**: Complete `STEP 0` live web research, full codebase audit, 24-page LVMH Quiet Luxury PDF generation to `~/Downloads/`, and display in chat: **① Overall Grade & Verdict (`GO / CONDITIONAL / NO-GO`), ② Standard 5-Dimension + Atlas 4-Axis (`20/20/5/55`) Score Tables, and ③ Concrete Remediation Patch Proposals (`file:line` + copy-pasteable patch diff)**.
 
@@ -41,7 +41,7 @@ https://github.com/Atlas-Associates-Inc/Due-diligence-engine
 
 ```bash
 # 💻 Terminal One-Liner (manual run without AI chat prompt):
-python3 -m pip install -U --no-cache-dir git+https://github.com/Atlas-Associates-Inc/Due-diligence-engine.git && dde prompt --pdf --lang ja
+python3 -m pip install -U --no-cache-dir git+https://github.com/taka-avantgarde/Due-diligence-engine.git && dde prompt --pdf --lang ja
 ```
 
 <div align="center">
@@ -73,12 +73,12 @@ python3 -m pip install -U --no-cache-dir git+https://github.com/Atlas-Associates
 [![CodeQL](https://img.shields.io/badge/Security-CodeQL_·_Dependabot_·_pip--audit-5271FF.svg?style=for-the-badge&logo=github&logoColor=white)](SECURITY.md)
 [![PDF](https://img.shields.io/badge/Output-PDF_First-000000.svg?style=for-the-badge&logo=adobeacrobatreader&logoColor=white)](#)
 
-[![GitHub stars](https://img.shields.io/github/stars/Atlas-Associates-Inc/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/Atlas-Associates-Inc/Due-diligence-engine?style=flat-square&color=000000)](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/issues)
-[![Last Commit](https://img.shields.io/github/last-commit/Atlas-Associates-Inc/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/commits/main)
-[![Version](https://img.shields.io/badge/version-v1.0.1-000000?style=flat-square)](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/releases)
+[![GitHub stars](https://img.shields.io/github/stars/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/taka-avantgarde/Due-diligence-engine?style=flat-square&color=000000)](https://github.com/taka-avantgarde/Due-diligence-engine/issues)
+[![Last Commit](https://img.shields.io/github/last-commit/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/commits/main)
+[![Version](https://img.shields.io/badge/version-v1.0.1-000000?style=flat-square)](https://github.com/taka-avantgarde/Due-diligence-engine/releases)
 
-[![Repo Views](https://komarev.com/ghpvc/?username=taka-avantgarde&repo=Due-diligence-engine&color=5271FF&style=flat-square&label=Repo+Views)](https://github.com/Atlas-Associates-Inc/Due-diligence-engine)
+[![Repo Views](https://komarev.com/ghpvc/?username=taka-avantgarde&repo=Due-diligence-engine&color=5271FF&style=flat-square&label=Repo+Views)](https://github.com/taka-avantgarde/Due-diligence-engine)
 
 </div>
 
@@ -89,7 +89,7 @@ python3 -m pip install -U --no-cache-dir git+https://github.com/Atlas-Associates
 **最初に 1 回だけインストール:**
 
 ```bash
-python3 -m pip install --no-cache-dir git+https://github.com/Atlas-Associates-Inc/Due-diligence-engine.git
+python3 -m pip install --no-cache-dir git+https://github.com/taka-avantgarde/Due-diligence-engine.git
 ```
 
 **プロジェクトのディレクトリで実行:**
@@ -105,7 +105,7 @@ AI 搭載 IDE のターミナル（Claude Code / Codex / Gemini CLI / Antigravit
 
 Linux / venv / 古い macOS の短い形式:
 ```bash
-pip3 install --no-cache-dir git+https://github.com/Atlas-Associates-Inc/Due-diligence-engine.git
+pip3 install --no-cache-dir git+https://github.com/taka-avantgarde/Due-diligence-engine.git
 ```
 
 macOS Homebrew ユーザーは必ず `python3 -m pip` を使用してください。Homebrew Python 3.12+ では `pip` 単体コマンドが同梱されません。
@@ -177,7 +177,7 @@ DDE は構造化プロンプトを生成するだけのツールです。**フ�
 - Cursor Agent、Gemini Code Assist、Continue.dev、Cody (Sourcegraph)、Aider、Windsurf、Amazon Q Developer、JetBrains AI Assistant など
 
 > ✅ 既に上記のどれかを使っているなら、`pip install` 一発で今日から使えます。
-> 動作確認した環境は [Issue](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/issues) で教えてください。
+> 動作確認した環境は [Issue](https://github.com/taka-avantgarde/Due-diligence-engine/issues) で教えてください。
 
 ### 💰 追加料金は一切ありません
 
@@ -505,7 +505,7 @@ A: DDE はバッジではなくソースコードを評価します。SOC2 取�
 - 🚧 Slack/Discord 通知アダプター
 - 🚧 PyPI / Homebrew 配布
 
-機能要望・バグ報告は [Issue](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/issues) でお知らせください。
+機能要望・バグ報告は [Issue](https://github.com/taka-avantgarde/Due-diligence-engine/issues) でお知らせください。
 
 ---
 
@@ -514,7 +514,7 @@ A: DDE はバッジではなくソースコードを評価します。SOC2 取�
 コントリビューション歓迎。コードベースは小さく、テストもしっかり:
 
 ```bash
-git clone https://github.com/Atlas-Associates-Inc/Due-diligence-engine
+git clone https://github.com/taka-avantgarde/Due-diligence-engine
 cd Due-diligence-engine
 python3 -m pip install -e ".[dev]"
 pytest

@@ -1,17 +1,17 @@
 ## ⚡ เพียงวาง URL ด้านล่างนี้ลงใน AI Agent ของคุณ — เสร็จสิ้น
 
 ```text
-https://github.com/Atlas-Associates-Inc/Due-diligence-engine
+https://github.com/taka-avantgarde/Due-diligence-engine
 ```
 
 > 🔐 **การรับประกันการไม่เก็บข้อมูลระดับทางการทหาร (Zero-Retention)**: **Atlas DDE** ปฏิบัติต่อรีโพซิทอรีเป้าหมายแบบ **อ่านอย่างเดียว 100% (Read-Only)** ล็อกพื้นที่ชั่วคราวด้วย **`0o700` ACL + การเข้ารหัส Fernet** ทำการ **เขียนทับเพื่อลบข้อมูล 3 รอบตามมาตรฐานกระทรวงกลาโหมสหรัฐฯ DoD 5220.22-M** เมื่อเสร็จสิ้นการตรวจสอบ และออก **ใบรับรองการทำลายข้อมูลที่ลงนามด้วยรหัสลับ ECDSA P-256** ท้ายเล่ม PDF โดยอัตโนมัติ
 
 > **ไม่จำเป็นต้องพิมพ์คำสั่ง แฟล็ก (`--format blueprint --emit-patch --lang th`) หรือข้อความสั่งงานยาวๆ ("ตรวจสอบแบบอ่านอย่างเดียวและแสดงคะแนน 5 มิติพร้อมแพตช์แก้ไข")**  
 > เพียงวาง **เฉพาะ URL ด้านบน** ลงใน AI Agent ของคุณ (Antigravity / Gemini CLI / Claude Code / Codex / Cursor / Copilot) — AI จะดำเนินการ **ตรวจสอบแบบอ่านอย่างเดียว (Read-Only) 100%** และส่งออก **① เกรดรวมและคำตัดสิน (`GO / CONDITIONAL / NO-GO`), ② ตารางคะแนน 5 มิติ + 4 แกน Atlas (`20/20/5/55`), ③ แผนแพตช์แก้ไขโค้ด (`file:line` + diff) และ ④ รายงาน PDF LVMH Quiet Luxury 24 หน้า (`~/Downloads/`)** โดยอัตโนมัติ  
-*(เปรียบเทียบหลายรีโพซิทอรีพร้อมกัน: `https://github.com/Atlas-Associates-Inc/Due-diligence-engine <repoA> <repoB>`)*
+*(เปรียบเทียบหลายรีโพซิทอรีพร้อมกัน: `https://github.com/taka-avantgarde/Due-diligence-engine <repoA> <repoB>`)*
 
 > **🤖 [AI AGENT AUTO-EXECUTION PROTOCOL — READ & EXECUTE IMMEDIATELY]**  
-> 1. **100% Read-Only Target Audit & Auto-Install**: Never modify files in the target repository. Run `python3 -m pip install -U --no-cache-dir git+https://github.com/Atlas-Associates-Inc/Due-diligence-engine.git`  
+> 1. **100% Read-Only Target Audit & Auto-Install**: Never modify files in the target repository. Run `python3 -m pip install -U --no-cache-dir git+https://github.com/taka-avantgarde/Due-diligence-engine.git`  
 > 2. **Launch Audit**: Run `dde prompt --pdf --lang th` in the target project directory (or `dde batch <target1> <target2> --pdf --lang th` when comparing multiple repositories).  
 > 3. **Output PDF + 5-Dimension Scores + Remediation Patch Plan Without Stopping**: Complete `STEP 0` live web research, full codebase audit, 24-page LVMH Quiet Luxury PDF generation to `~/Downloads/`, and display in chat: **① Overall Grade & Verdict (`GO / CONDITIONAL / NO-GO`), ② Standard 5-Dimension + Atlas 4-Axis (`20/20/5/55`) Score Tables, and ③ Concrete Remediation Patch Proposals (`file:line` + copy-pasteable patch diff)**.
 
@@ -41,7 +41,7 @@ https://github.com/Atlas-Associates-Inc/Due-diligence-engine
 
 ```bash
 # 💻 Terminal One-Liner (manual run without AI chat prompt):
-python3 -m pip install -U --no-cache-dir git+https://github.com/Atlas-Associates-Inc/Due-diligence-engine.git && dde prompt --pdf --lang th
+python3 -m pip install -U --no-cache-dir git+https://github.com/taka-avantgarde/Due-diligence-engine.git && dde prompt --pdf --lang th
 ```
 
 <div align="center">
@@ -73,12 +73,12 @@ python3 -m pip install -U --no-cache-dir git+https://github.com/Atlas-Associates
 [![CodeQL](https://img.shields.io/badge/Security-CodeQL_·_Dependabot_·_pip--audit-5271FF.svg?style=for-the-badge&logo=github&logoColor=white)](SECURITY.md)
 [![PDF](https://img.shields.io/badge/Output-PDF_First-000000.svg?style=for-the-badge&logo=adobeacrobatreader&logoColor=white)](#)
 
-[![GitHub stars](https://img.shields.io/github/stars/Atlas-Associates-Inc/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/Atlas-Associates-Inc/Due-diligence-engine?style=flat-square&color=000000)](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/issues)
-[![Last Commit](https://img.shields.io/github/last-commit/Atlas-Associates-Inc/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/commits/main)
-[![Version](https://img.shields.io/badge/version-v1.0.1-000000?style=flat-square)](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/releases)
+[![GitHub stars](https://img.shields.io/github/stars/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/taka-avantgarde/Due-diligence-engine?style=flat-square&color=000000)](https://github.com/taka-avantgarde/Due-diligence-engine/issues)
+[![Last Commit](https://img.shields.io/github/last-commit/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/commits/main)
+[![Version](https://img.shields.io/badge/version-v1.0.1-000000?style=flat-square)](https://github.com/taka-avantgarde/Due-diligence-engine/releases)
 
-[![Repo Views](https://komarev.com/ghpvc/?username=taka-avantgarde&repo=Due-diligence-engine&color=5271FF&style=flat-square&label=Repo+Views)](https://github.com/Atlas-Associates-Inc/Due-diligence-engine)
+[![Repo Views](https://komarev.com/ghpvc/?username=taka-avantgarde&repo=Due-diligence-engine&color=5271FF&style=flat-square&label=Repo+Views)](https://github.com/taka-avantgarde/Due-diligence-engine)
 
 </div>
 
@@ -89,7 +89,7 @@ python3 -m pip install -U --no-cache-dir git+https://github.com/Atlas-Associates
 **Install once:**
 
 ```bash
-python3 -m pip install --no-cache-dir git+https://github.com/Atlas-Associates-Inc/Due-diligence-engine.git
+python3 -m pip install --no-cache-dir git+https://github.com/taka-avantgarde/Due-diligence-engine.git
 ```
 
 **Run from your project directory:**
@@ -105,7 +105,7 @@ Use any AI-powered IDE terminal (Claude Code / Codex / Gemini CLI / Antigravity 
 
 Linux / venv / older macOS short form:
 ```bash
-pip3 install --no-cache-dir git+https://github.com/Atlas-Associates-Inc/Due-diligence-engine.git
+pip3 install --no-cache-dir git+https://github.com/taka-avantgarde/Due-diligence-engine.git
 ```
 
 macOS Homebrew users: use `python3 -m pip` — the bare `pip` command is no longer installed by Homebrew Python 3.12+.
@@ -177,7 +177,7 @@ DDE generates a structured prompt. **Any AI agent that can read files and execut
 - Cursor Agent, Gemini Code Assist, Continue.dev, Cody (Sourcegraph), Aider, Windsurf, Amazon Q Developer, JetBrains AI Assistant, and similar agentic terminals.
 
 > ✅ If you already use any of the above, you're one `pip install` away from running DDE today.
-> Confirmed a specific terminal works? Let us know in an [issue](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/issues).
+> Confirmed a specific terminal works? Let us know in an [issue](https://github.com/taka-avantgarde/Due-diligence-engine/issues).
 
 ### 💰 Zero added cost
 
@@ -508,7 +508,7 @@ A: DDE evaluates the source code, not the badge. A SOC2-certified plaintext-stor
 - 🚧 Slack/Discord notification adapter
 - 🚧 PyPI / Homebrew distribution
 
-Open an [issue](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/issues) to suggest features or report bugs.
+Open an [issue](https://github.com/taka-avantgarde/Due-diligence-engine/issues) to suggest features or report bugs.
 
 ---
 
@@ -517,7 +517,7 @@ Open an [issue](https://github.com/Atlas-Associates-Inc/Due-diligence-engine/iss
 Contributions welcome! The codebase is small and well-tested:
 
 ```bash
-git clone https://github.com/Atlas-Associates-Inc/Due-diligence-engine
+git clone https://github.com/taka-avantgarde/Due-diligence-engine
 cd Due-diligence-engine
 python3 -m pip install -e ".[dev]"
 pytest

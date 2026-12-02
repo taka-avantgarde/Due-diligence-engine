@@ -76,9 +76,9 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Atlas-Associates-Inc/Due-diligence-engine"
-Repository = "https://github.com/Atlas-Associates-Inc/Due-diligence-engine"
-Issues = "https://github.com/Atlas-Associates-Inc/Due-diligence-engine/issues"
+Homepage = "https://github.com/taka-avantgarde/Due-diligence-engine"
+Repository = "https://github.com/taka-avantgarde/Due-diligence-engine"
+Issues = "https://github.com/taka-avantgarde/Due-diligence-engine/issues"
 
 [project.scripts]
 dde = "due_diligence_engine.cli:cli"

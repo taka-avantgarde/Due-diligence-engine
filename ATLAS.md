@@ -1,6 +1,6 @@
 # Atlas DDE (Due Diligence Engine) — Architecture, Governance & SSOT (`ATLAS.md`)
 
-> **Single Source of Truth (SSOT)** for **Atlas DDE** (`Atlas-Associates-Inc/Due-diligence-engine`).  
+> **Single Source of Truth (SSOT)** for **Atlas DDE** (`taka-avantgarde/Due-diligence-engine`).  
 > All human contributors, orchestrator agents, and executor agents MUST adhere strictly to this document.
 
 ---
@@ -13,7 +13,7 @@
 |---|---|
 | **Official Brand Name** | **Atlas DDE** (`Atlas DDE (Due Diligence Engine)`) |
 | **Portfolio Category** | **OSS** (`Apache-2.0` Open Source Software — Header/Footer `OSS` category on `https://www.atlasassociates.io/`) |
-| **Canonical Repository** | `https://github.com/Atlas-Associates-Inc/Due-diligence-engine` |
+| **Canonical Repository** | `https://github.com/taka-avantgarde/Due-diligence-engine` |
 | **Website Showcase URL** | `https://www.atlasassociates.io/{locale}/due-diligence-engine/` (`src/lib/dde.ts`) |
 | **Dedicated Website Update Project ID** | `afab5825-2982-4ba2-b3ab-c08f099e00a4` |
 

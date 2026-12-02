@@ -954,7 +954,7 @@ def generate_sarif(
                     "driver": {
                         "name": "Atlas DDE (Due Diligence Engine)",
                         "version": __version__,
-                        "informationUri": "https://github.com/Atlas-Associates-Inc/Due-diligence-engine",
+                        "informationUri": "https://github.com/taka-avantgarde/Due-diligence-engine",
                         "rules": list(rules_dict.values()),
                     }
                 },
