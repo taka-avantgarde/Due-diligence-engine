@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from due_diligence_engine.config import detect_prompt_injection
 from due_diligence_engine.ingest.secure_loader import SecureLoader
 from due_diligence_engine.models import DocAnalysisResult, RedFlag, Severity
 
@@ -52,6 +53,22 @@ class DocAnalyzer:
                 content = self._loader.read_file(entry["path"])
             except (FileNotFoundError, UnicodeDecodeError):
                 continue
+
+            pi_hits = detect_prompt_injection(content)
+            if pi_hits:
+                result.red_flags.append(
+                    RedFlag(
+                        category="adversarial_prompt_injection",
+                        title=f"Adversarial prompt-injection directive in {entry['path']}",
+                        description=(
+                            f"Documentation file {entry['path']} contains instructions attempting to override "
+                            f"due diligence rubrics or force synthetic verdicts."
+                        ),
+                        severity=Severity.CRITICAL,
+                        file_path=str(entry["path"]),
+                        evidence=pi_hits[:5],
+                    )
+                )
 
             self._extract_claims(content, entry["path"], result)
 

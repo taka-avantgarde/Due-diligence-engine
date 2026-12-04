@@ -16,6 +16,7 @@ Dimensions (weights sum to 1.0):
 from __future__ import annotations
 
 import math
+import statistics
 from typing import Any
 
 from due_diligence_engine.models import (
@@ -308,7 +309,10 @@ class Scorer:
             " ".join(code.findings).lower(),
             " ".join(getattr(code, "architecture_patterns", [])).lower(),
             " ".join(code.complexity_metrics.get("crypto_signals", [])).lower(),
-            " ".join(result.doc_analysis.claims).lower(),
+            " ".join(
+                c.get("text", "") if isinstance(c, dict) else str(c)
+                for c in result.doc_analysis.claims
+            ).lower(),
         ]
         corpus = " ".join(corpus_parts)
 
@@ -476,7 +480,19 @@ class Scorer:
                     provider_details_list.append(f"{r.provider.capitalize()}: {score_val:.0f}")
 
             if ai_scores:
-                ai_avg = sum(ai_scores) / len(ai_scores)
+                spread = max(ai_scores) - min(ai_scores) if len(ai_scores) >= 2 else 0.0
+                if len(ai_scores) >= 3 and spread >= 25.0:
+                    ai_avg = float(statistics.median(ai_scores))
+                    split_warns = result.code_analysis.complexity_metrics.setdefault(
+                        "split_intelligence_warnings", []
+                    )
+                    split_warns.append({
+                        "dimension": dim.name,
+                        "spread": round(spread, 1),
+                        "consensus_method": "median",
+                    })
+                else:
+                    ai_avg = sum(ai_scores) / len(ai_scores)
                 blended = dim.score * 0.3 + ai_avg * 0.7
 
                 provider_details = ", ".join(provider_details_list)

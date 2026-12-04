@@ -70,6 +70,9 @@ class GitForensicsAnalyzer:
         hour_counter: Counter[int] = Counter()
         day_counter: Counter[str] = Counter()
         message_lengths: list[int] = []
+        signed_count = 0
+        committer_mismatch_count = 0
+        date_tampered_count = 0
 
         for commit in commits:
             authors.add(commit["author"])
@@ -78,11 +81,30 @@ class GitForensicsAnalyzer:
             hour_counter[dt.hour] += 1
             day_counter[dt.strftime("%A")] += 1
             message_lengths.append(len(commit["message"]))
+            if commit.get("sig_status") in {"G", "U"}:
+                signed_count += 1
+            if commit.get("committer_mismatch"):
+                committer_mismatch_count += 1
+            if commit.get("date_diff_hours", 0.0) > 24.0:
+                date_tampered_count += 1
 
         result.unique_authors = len(authors)
         result.first_commit_date = min(dates).isoformat() if dates else None
         result.last_commit_date = max(dates).isoformat() if dates else None
         result.commit_frequency = {str(k): v for k, v in sorted(hour_counter.items())}
+        sig_ratio = signed_count / len(commits)
+        result.findings.append(
+            f"Cryptographic commit provenance: {signed_count}/{len(commits)} ({sig_ratio:.0%}) signed commits."
+        )
+        if committer_mismatch_count > 0:
+            result.findings.append(
+                f"Author/committer identity divergence in {committer_mismatch_count}/{len(commits)} commits."
+            )
+        if date_tampered_count > 5:
+            result.findings.append(
+                f"{date_tampered_count} commits have author/commit date differences >24h "
+                f"(common with git rebase or cherry-pick; informational only)."
+            )
 
         # Analyze patterns
         self._detect_rush_commits(commits, dates, result)
@@ -93,11 +115,14 @@ class GitForensicsAnalyzer:
         return result
 
     def _get_commit_log(self) -> list[dict]:
-        """Parse git log into structured commit data."""
+        """Parse git log (including %G? signature status & committer timestamps) in a single subprocess call."""
         try:
             output = subprocess.run(
                 [
-                    "git", "log", "--format=%H|%an|%ae|%aI|%s",
+                    "git",
+                    "-c", "core.hooksPath=/dev/null",
+                    "log",
+                    "--format=%H|%G?|%an|%ae|%cn|%ce|%aI|%cI|%s",
                     "--no-merges",
                 ],
                 cwd=str(self._repo_path),
@@ -113,19 +138,37 @@ class GitForensicsAnalyzer:
 
         commits = []
         for line in output.stdout.strip().splitlines():
-            parts = line.split("|", 4)
-            if len(parts) < 5:
+            parts = line.split("|", 8)
+            if len(parts) < 9:
                 continue
             try:
-                dt = datetime.fromisoformat(parts[3])
+                author_dt = datetime.fromisoformat(parts[6])
+                commit_dt = datetime.fromisoformat(parts[7])
             except ValueError:
                 continue
+            a_utc = author_dt.replace(tzinfo=timezone.utc) if author_dt.tzinfo is None else author_dt
+            c_utc = commit_dt.replace(tzinfo=timezone.utc) if commit_dt.tzinfo is None else commit_dt
+            diff_hours = abs((a_utc - c_utc).total_seconds()) / 3600.0
+            author_email = parts[3].strip().lower()
+            committer_email = parts[5].strip().lower()
+            is_mismatch = bool(
+                author_email
+                and committer_email
+                and author_email != committer_email
+                and committer_email != "noreply@github.com"
+            )
             commits.append({
                 "hash": parts[0],
-                "author": parts[1],
-                "email": parts[2],
-                "date": dt,
-                "message": parts[4],
+                "sig_status": parts[1],
+                "author": parts[2],
+                "email": parts[3],
+                "committer": parts[4],
+                "committer_email": parts[5],
+                "date": author_dt,
+                "commit_date": commit_dt,
+                "date_diff_hours": diff_hours,
+                "committer_mismatch": is_mismatch,
+                "message": parts[8],
             })
         return commits
 
@@ -211,10 +254,6 @@ class GitForensicsAnalyzer:
                             severity=Severity.MEDIUM,
                         )
                     )
-
-        # Check for backdated commits (author date far from commit date)
-        # This requires additional git log format
-        self._check_date_tampering(result)
 
     def _check_date_tampering(self, result: GitForensicsResult) -> None:
         """Check if author dates differ significantly from commit dates."""

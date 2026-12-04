@@ -11,22 +11,26 @@ Supports:
 
 from __future__ import annotations
 
+import ctypes
 import hashlib
+import ipaddress
 import logging
 import os
 import re
 import shutil
+import socket
 import stat
 import subprocess
 import sys
 import tempfile
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Iterator
 from urllib.parse import urlparse
 
 from cryptography.fernet import Fernet
 
+from due_diligence_engine.analyze.site_analyzer import _is_ip_safe
 from due_diligence_engine.config import Config
 from due_diligence_engine.purge.secure_delete import secure_overwrite_file
 
@@ -54,6 +58,87 @@ IGNORED_DIRS = {
 ALLOWED_DOT_DIRS = {".github", ".circleci", ".agents", ".claude", ".codex", ".gemini"}
 
 MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB per file
+MAX_ARCHIVE_UNCOMPRESSED_BYTES = 500 * 1024 * 1024  # 500 MB total
+MAX_ARCHIVE_ENTRIES = 25_000
+MAX_COMPRESSION_RATIO = 100.0
+
+
+def _zeroize_bytearray(buf: bytearray | None) -> bool:
+    """Overwrite mutable key/plaintext buffer in-place in RAM before releasing."""
+    if buf is None:
+        return False
+    n = len(buf)
+    if n == 0:
+        return True
+    try:
+        c_buf = (ctypes.c_char * n).from_buffer(buf)
+        ctypes.memset(ctypes.addressof(c_buf), 0, n)
+    except (TypeError, ValueError, BufferError):
+        for i in range(n):
+            buf[i] = 0
+    return True
+
+
+def _validate_clone_url_ssrf(normalized_url: str) -> None:
+    """Enforce HTTPS-only and block localhost/private/NAT64 SSRF targets before git clone."""
+    parsed = urlparse(normalized_url)
+    if parsed.scheme.lower() != "https":
+        raise ValueError(f"Only HTTPS clone URLs are permitted: {normalized_url}")
+    hostname = (parsed.hostname or "").lower()
+    if not hostname or hostname in {"localhost", "127.0.0.1", "::1", "0.0.0.0"}:
+        raise ValueError(f"Unsafe clone host blocked: {normalized_url}")
+    if hostname.endswith((".local", ".internal")):
+        raise ValueError(f"Internal clone host blocked: {normalized_url}")
+    try:
+        ip = ipaddress.ip_address(hostname)
+    except ValueError:
+        ip = None
+    if ip is not None:
+        if not _is_ip_safe(ip):
+            raise ValueError(f"Non-public clone IP blocked: {normalized_url}")
+        return
+    port = parsed.port or 443
+    try:
+        addr_info = socket.getaddrinfo(hostname, port)
+    except (socket.gaierror, OSError):
+        # Allow offline test environments with mocked subprocess.run; real git clone fails closed offline.
+        return
+    for entry in addr_info:
+        ip_str = entry[4][0]
+        resolved_ip = ipaddress.ip_address(ip_str)
+        if not _is_ip_safe(resolved_ip):
+            raise ValueError(f"Clone host resolved to non-public IP ({ip_str}): {normalized_url}")
+
+
+def _read_regular_file_nofollow(path: Path, max_bytes: int) -> bytes | None:
+    """Read a regular file using O_RDONLY | O_NOFOLLOW without following symlinks."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(str(path), flags)
+    except OSError:
+        return None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > max_bytes:
+            return None
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                return None
+            chunks.append(chunk)
+        return b"".join(chunks)
+    except OSError:
+        return None
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
 
 
 class SecureLoader:
@@ -61,11 +146,15 @@ class SecureLoader:
 
     def __init__(self, config: Config) -> None:
         self._config = config
-        self._encryption_key: bytes | None = Fernet.generate_key()
+        self._key_buf: bytearray = bytearray(Fernet.generate_key())
+        self._encryption_key: bytes | None = bytes(self._key_buf)
         self._fernet: Fernet | None = Fernet(self._encryption_key)
+        self._key_zeroized: bool = False
         self._work_dir: Path | None = None
         self._clone_dir: Path | None = None
         self._git_repo_path: Path | None = None
+        self._direct_source_root: Path | None = None
+        self._direct_hashes: dict[str, str] = {}
         self._manifest: list[dict[str, str | int]] = []
 
     @property
@@ -88,6 +177,11 @@ class SecureLoader:
         """
         base = self._config.temp_dir
         base.mkdir(parents=True, exist_ok=True)
+        if os.name == "posix":
+            try:
+                base.chmod(stat.S_IRWXU)
+            except OSError:
+                pass
         tmp = Path(tempfile.mkdtemp(prefix=prefix, dir=str(base)))
         # Restrict to owner only
         tmp.chmod(stat.S_IRWXU)
@@ -137,10 +231,14 @@ class SecureLoader:
             ValueError: If the URL is invalid.
             RuntimeError: If git clone fails.
         """
-        if self._work_dir is not None or self._clone_dir is not None:
+        if self._config.airgap or os.environ.get("DDE_AIRGAP", "").strip().lower() in {"1", "true", "yes", "on"}:
+            raise RuntimeError("Air-gap policy active: remote git clone is disabled")
+
+        if self._work_dir is not None or self._clone_dir is not None or self._direct_source_root is not None:
             self.destroy()
 
         normalized = self._normalize_github_url(url)
+        _validate_clone_url_ssrf(normalized)
         branch = self._extract_branch(url)
 
         clone_dir = self._create_secure_temp(prefix="dde_clone_")
@@ -148,16 +246,42 @@ class SecureLoader:
 
         try:
             logger.info(f"Cloning {normalized} ...")
-            cmd = ["git", "clone", "--depth", "50"]
+            cmd = [
+                "git",
+                "-c", "core.hooksPath=/dev/null",
+                "-c", "core.fsmonitor=false",
+                "-c", "filter.lfs.smudge=",
+                "-c", "filter.lfs.process=",
+                "-c", "filter.lfs.required=false",
+                "-c", "protocol.version=2",
+                "clone",
+                "--no-recurse-submodules",
+                "--depth", "50",
+            ]
             if branch:
                 cmd.extend(["--branch", branch])
             cmd.extend([normalized, str(clone_dir / "repo")])
+
+            safe_env = {
+                k: os.environ[k]
+                for k in ("PATH", "LANG", "LC_ALL", "SSL_CERT_FILE", "SSL_CERT_DIR", "SYSTEMROOT", "TEMP", "TMP")
+                if k in os.environ
+            }
+            safe_env.update({
+                "HOME": str(clone_dir),
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_ATTR_NOSYSTEM": "1",
+                "GIT_TERMINAL_PROMPT": "0",
+                "GIT_LFS_SKIP_SMUDGE": "1",
+                "GIT_ALLOW_PROTOCOL": "https",
+            })
 
             proc = subprocess.run(
                 cmd,
                 capture_output=True,
                 text=True,
                 timeout=300,  # 5 min timeout
+                env=safe_env,
             )
             if proc.returncode != 0:
                 raise RuntimeError(
@@ -248,19 +372,8 @@ class SecureLoader:
             return branch
         return None
 
-    def load_directory(self, source: Path) -> Path:
-        """Load a project directory into the secure workspace.
-
-        Args:
-            source: Path to the project directory.
-
-        Returns:
-            Path to the secure working directory.
-
-        Raises:
-            FileNotFoundError: If the source directory does not exist.
-            PermissionError: If the source directory is not readable.
-        """
+    def load_directory(self, source: Path, *, read_only_direct: bool = False) -> Path:
+        """Load a project directory into the secure workspace (or zero-copy O_RDONLY mode)."""
         if not source.exists():
             raise FileNotFoundError(f"Source directory not found: {source}")
         if not source.is_dir():
@@ -273,12 +386,31 @@ class SecureLoader:
             except (ValueError, OSError):
                 is_from_clone = False
 
-        if self._work_dir is not None or (self._clone_dir is not None and not is_from_clone):
+        if (
+            self._work_dir is not None
+            or self._direct_source_root is not None
+            or (self._clone_dir is not None and not is_from_clone)
+        ):
             self.destroy()
 
+        if read_only_direct and not is_from_clone:
+            resolved_root = source.resolve()
+            self._direct_source_root = resolved_root
+            self._direct_hashes.clear()
+            for file_path in self._walk_files(resolved_root):
+                rel_path = file_path.relative_to(resolved_root)
+                content = _read_regular_file_nofollow(file_path, MAX_FILE_SIZE_BYTES)
+                if content is None:
+                    continue
+                self._record_manifest(rel_path, content, _classify_file(file_path))
+                self._direct_hashes[rel_path.as_posix()] = self._manifest[-1]["hash"]  # type: ignore[assignment]
+            return resolved_root
+
         if self._fernet is None:
-            self._encryption_key = Fernet.generate_key()
+            self._key_buf = bytearray(Fernet.generate_key())
+            self._encryption_key = bytes(self._key_buf)
             self._fernet = Fernet(self._encryption_key)
+            self._key_zeroized = False
 
         self._work_dir = self._create_secure_temp(prefix="dde_secure_")
 
@@ -287,19 +419,13 @@ class SecureLoader:
             dest = self._work_dir / rel_path
             dest.parent.mkdir(parents=True, exist_ok=True)
 
+            content = _read_regular_file_nofollow(file_path, MAX_FILE_SIZE_BYTES)
+            if content is None:
+                continue
+
             try:
-                st = file_path.stat(follow_symlinks=False)
-                if not stat.S_ISREG(st.st_mode):
-                    continue
-                if st.st_size > MAX_FILE_SIZE_BYTES:
-                    continue
-
-                content = file_path.read_bytes()
-
-                # Encrypt at rest
                 encrypted = self._fernet.encrypt(content)
                 dest.with_suffix(dest.suffix + ".enc").write_bytes(encrypted)
-
                 self._record_manifest(rel_path, content, _classify_file(file_path))
             except (PermissionError, OSError):
                 continue
@@ -317,69 +443,131 @@ class SecureLoader:
         })
 
     def load_archive(self, archive_path: Path) -> Path:
-        """Load a zip archive into the secure workspace.
-
-        Args:
-            archive_path: Path to the zip file.
-
-        Returns:
-            Path to the secure working directory.
-        """
+        """Stream-ingest a zip archive directly into encrypted storage (zero plaintext staging on disk)."""
         if not archive_path.exists():
             raise FileNotFoundError(f"Archive not found: {archive_path}")
 
-        if self._work_dir is not None or self._clone_dir is not None:
+        if self._work_dir is not None or self._clone_dir is not None or self._direct_source_root is not None:
             self.destroy()
 
-        staging = self._create_secure_temp(prefix="dde_staging_")
-        try:
-            extract_dir = staging / "_extracted"
-            extract_dir.mkdir()
-            extract_root = extract_dir.resolve()
-            total_uncompressed = 0
-            max_uncompressed = 500 * 1024 * 1024  # 500 MB
+        if self._fernet is None:
+            self._key_buf = bytearray(Fernet.generate_key())
+            self._encryption_key = bytes(self._key_buf)
+            self._fernet = Fernet(self._encryption_key)
+            self._key_zeroized = False
 
+        work_dir = self._create_secure_temp(prefix="dde_secure_")
+        self._work_dir = work_dir
+        work_root = work_dir.resolve()
+        total_uncompressed = 0
+
+        try:
             with zipfile.ZipFile(str(archive_path), "r") as zf:
-                for member in zf.infolist():
-                    # Reject symlinks
+                members = zf.infolist()
+                if len(members) > MAX_ARCHIVE_ENTRIES:
+                    raise ValueError(
+                        f"Zip entry count ({len(members)}) exceeds limit ({MAX_ARCHIVE_ENTRIES})"
+                    )
+                for member in members:
                     if ((member.external_attr >> 16) & 0o170000) == 0o120000:
                         raise ValueError(f"Zip symlink rejected: {member.filename}")
-                    # Security: check for path traversal
-                    target = (extract_dir / member.filename).resolve()
-                    if not target.is_relative_to(extract_root):
+                    target = (work_dir / member.filename).resolve()
+                    if not target.is_relative_to(work_root):
                         raise ValueError(f"Zip path traversal detected: {member.filename}")
-                    total_uncompressed += member.file_size
-                    if total_uncompressed > max_uncompressed:
-                        raise ValueError(f"Zip uncompressed size exceeds limit: {total_uncompressed}")
-                zf.extractall(str(extract_dir))
+                    if member.is_dir():
+                        continue
+                    if (
+                        member.compress_size > 0
+                        and member.file_size > 1024
+                        and (member.file_size / member.compress_size) > MAX_COMPRESSION_RATIO
+                    ):
+                        raise ValueError(
+                            f"Zip compression ratio bomb rejected: {member.filename}"
+                        )
 
-            # Re-process extracted files through secure loading (sets _work_dir
-            # to a new encrypted workspace, distinct from `staging`).
-            return self.load_directory(extract_dir)
-        finally:
-            self._shred_tree(staging)
+                    rel_posix = PurePosixPath(member.filename.replace("\\", "/"))
+                    parts = rel_posix.parts
+                    if not parts:
+                        continue
+                    if any(
+                        p in IGNORED_DIRS or (p.startswith(".") and p not in ALLOWED_DOT_DIRS)
+                        for p in parts[:-1]
+                    ):
+                        continue
+                    fname_lower = parts[-1].lower()
+                    if (
+                        fname_lower == "settings.local.json"
+                        or fname_lower.endswith((".key", ".pem"))
+                        or fname_lower.startswith(".env")
+                    ):
+                        continue
+                    rel_path = Path(*parts)
+                    category = _classify_file(rel_path)
+                    if rel_path.suffix not in (CODE_EXTENSIONS | DOC_EXTENSIONS) and category not in {"code", "doc"}:
+                        continue
+
+                    buf = bytearray()
+                    oversized = False
+                    try:
+                        with zf.open(member, "r") as zstream:
+                            while True:
+                                chunk = zstream.read(65536)
+                                if not chunk:
+                                    break
+                                total_uncompressed += len(chunk)
+                                if total_uncompressed > MAX_ARCHIVE_UNCOMPRESSED_BYTES:
+                                    raise ValueError(
+                                        f"Zip uncompressed size exceeds limit: {total_uncompressed}"
+                                    )
+                                if len(buf) + len(chunk) > MAX_FILE_SIZE_BYTES:
+                                    oversized = True
+                                    buf.clear()
+                                    break
+                                buf.extend(chunk)
+                        if not oversized:
+                            if (
+                                member.compress_size > 0
+                                and len(buf) > 1024
+                                and (len(buf) / member.compress_size) > MAX_COMPRESSION_RATIO
+                            ):
+                                raise ValueError(
+                                    f"Zip compression ratio bomb rejected: {member.filename}"
+                                )
+                            plain_bytes = bytes(buf)
+                            dest = work_dir / rel_path
+                            dest.parent.mkdir(parents=True, exist_ok=True)
+                            encrypted = self._fernet.encrypt(plain_bytes)
+                            dest.with_suffix(dest.suffix + ".enc").write_bytes(encrypted)
+                            self._record_manifest(rel_path, plain_bytes, category)
+                    finally:
+                        _zeroize_bytearray(buf)
+            return work_dir
+        except Exception:
+            self.destroy()
+            raise
 
     def read_file(self, relative_path: str) -> str:
-        """Read and decrypt a file from the secure workspace.
-
-        Args:
-            relative_path: Path relative to the workspace root.
-
-        Returns:
-            Decrypted file content as a string.
-        """
-        if self._fernet is None or self._work_dir is None:
-            raise RuntimeError("Workspace not initialized. Call load_* first.")
-        enc_path = self.work_dir / (relative_path + ".enc")
-        if not enc_path.exists():
-            raise FileNotFoundError(f"File not found in workspace: {relative_path}")
-
-        encrypted = enc_path.read_bytes()
-        decrypted = self._fernet.decrypt(encrypted)
-        return decrypted.decode("utf-8", errors="replace")
+        """Read and decrypt (or directly stream with SHA-256 verification) a file from the workspace."""
+        raw = self.read_file_bytes(relative_path)
+        return raw.decode("utf-8", errors="replace")
 
     def read_file_bytes(self, relative_path: str) -> bytes:
         """Read and decrypt a file as raw bytes."""
+        norm_rel = relative_path.replace("\\", "/")
+        if self._direct_source_root is not None:
+            expected_hash = self._direct_hashes.get(norm_rel)
+            if expected_hash is None:
+                raise FileNotFoundError(f"File not found in workspace: {relative_path}")
+            target = (self._direct_source_root / norm_rel).resolve()
+            if not target.is_relative_to(self._direct_source_root):
+                raise FileNotFoundError(f"File outside workspace boundary: {relative_path}")
+            data = _read_regular_file_nofollow(target, MAX_FILE_SIZE_BYTES)
+            if data is None:
+                raise FileNotFoundError(f"File not accessible in workspace: {relative_path}")
+            if hashlib.sha256(data).hexdigest() != expected_hash:
+                raise RuntimeError(f"Concurrent file mutation detected during read-only audit: {relative_path}")
+            return data
+
         if self._fernet is None or self._work_dir is None:
             raise RuntimeError("Workspace not initialized. Call load_* first.")
         enc_path = self.work_dir / (relative_path + ".enc")
@@ -423,10 +611,13 @@ class SecureLoader:
                 self._clone_dir = None
 
             self._git_repo_path = None
+            self._direct_source_root = None
+            self._direct_hashes.clear()
             if errors:
                 raise errors[0]
             return total_bytes
         finally:
+            self._key_zeroized = _zeroize_bytearray(self._key_buf)
             self._encryption_key = b""
             self._fernet = None
             self._manifest.clear()

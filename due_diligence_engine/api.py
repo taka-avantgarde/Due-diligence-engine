@@ -31,7 +31,7 @@ from due_diligence_engine.analyze.site_analyzer import (
     SiteAnalyzer,
     cross_validate_site_vs_code,
 )
-from due_diligence_engine.config import Config
+from due_diligence_engine.config import Config, redact_secrets
 from due_diligence_engine.ingest.secure_loader import SecureLoader
 from due_diligence_engine.models import (
     AnalysisResult,
@@ -620,9 +620,12 @@ def close_audit(audit_id: str) -> dict[str, Any]:
             session.loader.destroy()
             certificates = session.purge_attempts
             cert = PurgeCertificate(
-                analysis_id=audit_id, project_name=session.project_name,
+                analysis_id=audit_id,
+                project_name=session.project_name,
                 files_purged=sum(c.files_purged for c in certificates),
                 bytes_overwritten=sum(c.bytes_overwritten for c in certificates),
+                snapshot_sha256=session.snapshot_sha256,
+                key_zeroized=bool(getattr(session.loader, "_key_zeroized", False)),
                 verification_hash=hashlib.sha256(json.dumps(
                     [c._sign_payload().decode("utf-8") for c in certificates], separators=(",", ":")
                 ).encode("utf-8")).hexdigest(),
@@ -824,7 +827,7 @@ def generate_sbom(
         cfg = Config()
         loader = SecureLoader(cfg)
         try:
-            loader.load_directory(target_path)
+            loader.load_directory(target_path, read_only_direct=True)
             code_res = CodeAnalyzer(loader).analyze()
         finally:
             loader.destroy()
@@ -891,7 +894,7 @@ def generate_sarif(
         cfg = Config()
         loader = SecureLoader(cfg)
         try:
-            loader.load_directory(target_path)
+            loader.load_directory(target_path, read_only_direct=True)
             engine = AnalysisEngine(cfg, loader)
             res = engine.run(project_name=target_path.name, repo_path=target_path, skip_git=True, skip_ai=True)
         finally:
@@ -933,7 +936,9 @@ def generate_sarif(
             "ruleId": rule_id,
             "level": sarif_level,
             "message": {
-                "text": f"{flag.title}: {flag.description}\n\nRemediation Patch Blueprint:\n{_build_patch_snippet(flag)}"
+                "text": redact_secrets(
+                    f"{flag.title}: {flag.description}\n\nRemediation Patch Blueprint:\n{_build_patch_snippet(flag)}"
+                )
             },
             "locations": [
                 {

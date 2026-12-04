@@ -11,6 +11,7 @@ import importlib
 import inspect
 import json
 import logging
+import os
 from abc import ABC, abstractmethod
 from typing import Any
 
@@ -142,7 +143,9 @@ class AIProvider(ABC):
         return self._model_id
 
     def _build_prompt(self, summary: str, context: str) -> str:
-        """共通の分析プロンプトを生成。"""
+        """共通の分析プロンプトを生成（Air-Gap 境界時は外部送信をフェイルクローズ遮断）。"""
+        if os.environ.get("DDE_AIRGAP", "").strip().lower() in {"1", "true", "yes", "on"}:
+            raise RuntimeError("Air-gap policy active: external AI provider network calls are disabled")
         return _ANALYSIS_PROMPT.format(summary=summary, context=context)
 
 
@@ -261,29 +264,48 @@ class OpenAIProvider(AIProvider):
         prompt = self._build_prompt(summary, context)
 
         try:
+            create_fn = client.chat.completions.create
+            supports_store = True
+            try:
+                sig = inspect.signature(create_fn)
+                params = sig.parameters
+                supports_store = "store" in params or any(
+                    p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+                )
+            except (ValueError, TypeError):
+                supports_store = True
+
+            if not supports_store:
+                raise RuntimeError(
+                    "Zero-retention policy violation: OpenAI SDK chat.completions.create does not support store=False"
+                )
+
             messages = [
                 {"role": "system", "content": "You are a senior technical due diligence analyst. Always respond in valid JSON."},
                 {"role": "user", "content": prompt},
             ]
             if self._model_id.startswith(("gpt-6", "gpt-5", "o1", "o3", "o4")) or "astra" in self._model_id.lower():
                 try:
-                    response = client.chat.completions.create(
+                    response = create_fn(
                         model=self._model_id,
                         messages=messages,
                         max_completion_tokens=8192,
+                        store=False,
                     )
                 except TypeError:
-                    response = client.chat.completions.create(
+                    response = create_fn(
                         model=self._model_id,
                         messages=messages,
                         max_tokens=8192,
+                        store=False,
                     )
             else:
-                response = client.chat.completions.create(
+                response = create_fn(
                     model=self._model_id,
                     messages=messages,
                     max_tokens=8192,
                     temperature=0.1,
+                    store=False,
                 )
 
             # トークン使用量の追跡

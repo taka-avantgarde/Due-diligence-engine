@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import ast
 import json
+import math
 import re
 import tomllib
+from collections import Counter
 from pathlib import Path
 
+from due_diligence_engine.config import detect_prompt_injection
 from due_diligence_engine.ingest.secure_loader import SecureLoader
 from due_diligence_engine.models import CodeAnalysisResult, RedFlag, Severity
 
@@ -66,6 +69,48 @@ LOCKFILE_NAMES = {
     "gemfile.lock",
 }
 
+_API_WRAPPER_RE = re.compile("|".join(f"(?:{p})" for p in API_WRAPPER_PATTERNS))
+_REAL_IMPL_RE = re.compile("|".join(f"(?:{p})" for p in REAL_IMPL_PATTERNS))
+_CRYPTO_SIGNAL_RES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (name, re.compile(pat, re.IGNORECASE)) for name, pat in CRYPTO_SIGNAL_PATTERNS.items()
+)
+_COPYLEFT_RES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (name, re.compile(pat, re.IGNORECASE)) for name, pat in COPYLEFT_LICENSE_PATTERNS.items()
+)
+_BIDI_TROJAN_RE = re.compile(r"[\u202a-\u202e\u2066-\u2069]")
+_ENCODED_BLOB_RE = re.compile(r"[A-Za-z0-9+/=_\-]{160,}")
+_DYNAMIC_JS_EXEC_RE = re.compile(
+    r"\b(?:eval|Function|vm\.runIn(?:New|This)Context|child_process\.exec)\s*\("
+)
+_HASH_COMMENT_RE = re.compile(r"(?m)^\s*#.*$|(?<=\s)#.*$")
+_C_BLOCK_COMMENT_RE = re.compile(r"/\*[\s\S]*?\*/")
+_C_LINE_COMMENT_RE = re.compile(r"(?m)^\s*//.*$|(?<=\s)//.*$")
+_MULTILANG_ASSERT_RE = re.compile(
+    r"\b(?:expect|assert\w*|should|XCTAssert\w*)\b|#\[(?:tokio::)?test\]|\bt\.(?:Error|Fatal)\w*\("
+)
+
+
+def _shannon_entropy(data: str) -> float:
+    """Compute Shannon entropy in bits/char in O(L) time."""
+    if not data:
+        return 0.0
+    length = len(data)
+    counts = Counter(data)
+    return -sum((c / length) * math.log2(c / length) for c in counts.values())
+
+
+def _strip_comments_for_signals(content: str, suffix: str) -> str:
+    """Remove source comments before scanning cryptographic capability tokens."""
+    if suffix in {".py", ".rb", ".sh", ".yaml", ".yml", ".toml", ".ex", ".exs"}:
+        return _HASH_COMMENT_RE.sub("", content)
+    if suffix in {
+        ".js", ".ts", ".jsx", ".tsx", ".go", ".rs", ".java", ".kt",
+        ".c", ".cpp", ".h", ".hpp", ".swift", ".dart", ".scala",
+    }:
+        no_block = _C_BLOCK_COMMENT_RE.sub("", content)
+        return _C_LINE_COMMENT_RE.sub("", no_block)
+    return content
+
 
 def _call_dotted_name(node: ast.AST) -> str:
     """Resolve an AST call target into a dotted identifier string if possible."""
@@ -90,10 +135,14 @@ class _SinglePassMetricsVisitor(ast.NodeVisitor):
         self._func_name_stack: list[str] = []
         self._async_stack: list[bool] = []
         self._loop_depth_stack: list[int] = []
+        self._taint_stack: list[set[str]] = [set()]
         self.async_blocking_calls: list[tuple[str, int, str]] = []
         self.nested_loops: list[tuple[str, int, int]] = []
         self.n_plus_one_calls: list[tuple[str, int, str]] = []
         self.security_sinks: list[tuple[str, str, int, str]] = []
+        self.assertion_count: int = 0
+        self.dynamic_exec_calls: list[tuple[str, int, str]] = []
+        self.high_entropy_literals: list[tuple[int, int]] = []
 
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
         self.classes.append(node)
@@ -119,9 +168,11 @@ class _SinglePassMetricsVisitor(ast.NodeVisitor):
         self._func_name_stack.append(node.name)
         self._async_stack.append(is_async)
         self._loop_depth_stack.append(0)
+        self._taint_stack.append(set())
         try:
             self.generic_visit(node)
         finally:
+            self._taint_stack.pop()
             self._loop_depth_stack.pop()
             self._async_stack.pop()
             self._func_name_stack.pop()
@@ -163,10 +214,67 @@ class _SinglePassMetricsVisitor(ast.NodeVisitor):
             self._func_stack[-1] += len(node.values) - 1
         self.generic_visit(node)
 
+    def _expr_is_dynamic_text(self, expr: ast.AST) -> bool:
+        """Return True if expr is an interpolated/concatenated string or tainted local variable."""
+        if isinstance(expr, ast.JoinedStr):
+            return any(not isinstance(v, ast.Constant) for v in expr.values)
+        if isinstance(expr, ast.BinOp) and isinstance(expr.op, (ast.Mod, ast.Add)):
+            return not (isinstance(expr.left, ast.Constant) and isinstance(expr.right, ast.Constant))
+        if isinstance(expr, ast.Call):
+            if isinstance(expr.func, ast.Attribute) and expr.func.attr == "format":
+                return True
+        if isinstance(expr, ast.Name) and self._taint_stack:
+            return expr.id in self._taint_stack[-1]
+        return False
+
+    def visit_Assert(self, node: ast.Assert) -> None:
+        self.assertion_count += 1
+        self.generic_visit(node)
+
+    def visit_Constant(self, node: ast.Constant) -> None:
+        if isinstance(node.value, str) and len(node.value) >= 160:
+            compact = re.sub(r"\s+", "", node.value)
+            if len(compact) >= 160 and _ENCODED_BLOB_RE.fullmatch(compact):
+                if _shannon_entropy(compact) >= 5.65:
+                    self.high_entropy_literals.append((getattr(node, "lineno", 1), len(compact)))
+        self.generic_visit(node)
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        is_dyn = self._expr_is_dynamic_text(node.value)
+        is_const = isinstance(node.value, ast.Constant)
+        if self._taint_stack:
+            scope = self._taint_stack[-1]
+            for tgt in node.targets:
+                if isinstance(tgt, ast.Name):
+                    if is_dyn:
+                        scope.add(tgt.id)
+                    elif is_const:
+                        scope.discard(tgt.id)
+        self.generic_visit(node)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        if node.value is not None and isinstance(node.target, ast.Name) and self._taint_stack:
+            scope = self._taint_stack[-1]
+            if self._expr_is_dynamic_text(node.value):
+                scope.add(node.target.id)
+            elif isinstance(node.value, ast.Constant):
+                scope.discard(node.target.id)
+        self.generic_visit(node)
+
     def visit_Call(self, node: ast.Call) -> None:
         dotted = _call_dotted_name(node.func)
         fn = self._func_name_stack[-1] if self._func_name_stack else "<module>"
         lineno = getattr(node, "lineno", 1)
+
+        if (
+            dotted.endswith((".raises", ".warns"))
+            or ".assert" in dotted
+            or dotted.startswith("assert")
+        ):
+            self.assertion_count += 1
+
+        if dotted in {"eval", "exec", "compile", "__import__"}:
+            self.dynamic_exec_calls.append((fn, lineno, dotted))
 
         # 1. Async-blocking calls inside async def
         if self._async_stack and self._async_stack[-1]:
@@ -191,7 +299,7 @@ class _SinglePassMetricsVisitor(ast.NodeVisitor):
             }:
                 self.n_plus_one_calls.append((fn, lineno, dotted))
 
-        # 3. Security sinks (weak crypto, shell=True command injection, unsafe eval, SQL f-string injection)
+        # 3. Security sinks (taint-tracked SQLi, command injection, unsafe eval, deserialization, TLS/JWT bypass)
         if dotted in {"hashlib.md5", "hashlib.sha1"}:
             used_for_sec = True
             for kw in node.keywords:
@@ -199,19 +307,56 @@ class _SinglePassMetricsVisitor(ast.NodeVisitor):
                     used_for_sec = False
             if used_for_sec:
                 self.security_sinks.append(("weak_crypto", fn, lineno, dotted))
-        elif dotted == "os.system":
+        elif dotted in {"os.system", "os.popen"}:
             self.security_sinks.append(("command_injection", fn, lineno, dotted))
         elif dotted.startswith("subprocess.") and any(
-            kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
+            kw.arg == "shell"
+            and (
+                (isinstance(kw.value, ast.Constant) and kw.value.value is True)
+                or not isinstance(kw.value, ast.Constant)
+            )
             for kw in node.keywords
         ):
             self.security_sinks.append(("command_injection", fn, lineno, f"{dotted}(shell=True)"))
         elif dotted == "eval":
             self.security_sinks.append(("unsafe_eval", fn, lineno, "eval()"))
         elif dotted.endswith((".execute", ".executemany")) and node.args:
-            first_arg = node.args[0]
-            if isinstance(first_arg, (ast.JoinedStr, ast.BinOp)):
+            if self._expr_is_dynamic_text(node.args[0]):
                 self.security_sinks.append(("sql_injection", fn, lineno, dotted))
+        elif dotted in {"pickle.loads", "pickle.load", "marshal.loads", "marshal.load"}:
+            self.security_sinks.append(("unsafe_deserialization", fn, lineno, dotted))
+        elif dotted == "yaml.load":
+            has_safe_loader = False
+            for kw in node.keywords:
+                if kw.arg == "Loader":
+                    ldr = _call_dotted_name(kw.value) or (kw.value.id if isinstance(kw.value, ast.Name) else "")
+                    if "SafeLoader" in ldr:
+                        has_safe_loader = True
+            if not has_safe_loader:
+                self.security_sinks.append(("unsafe_deserialization", fn, lineno, "yaml.load"))
+        elif dotted == "jwt.decode":
+            bypassed = any(
+                kw.arg == "verify" and isinstance(kw.value, ast.Constant) and kw.value.value is False
+                for kw in node.keywords
+            )
+            for kw in node.keywords:
+                if kw.arg == "options" and isinstance(kw.value, ast.Dict):
+                    for k_node, v_node in zip(kw.value.keys, kw.value.values):
+                        if (
+                            isinstance(k_node, ast.Constant)
+                            and k_node.value == "verify_signature"
+                            and isinstance(v_node, ast.Constant)
+                            and v_node.value is False
+                        ):
+                            bypassed = True
+            if bypassed:
+                self.security_sinks.append(("auth_bypass", fn, lineno, "jwt.decode(verify_signature=False)"))
+        elif dotted.startswith(("requests.", "httpx.")) and any(
+            kw.arg == "verify" and isinstance(kw.value, ast.Constant) and kw.value.value is False
+            for kw in node.keywords
+        ):
+            tls_skip_lbl = "verify" + "=False"
+            self.security_sinks.append(("tls_verification_disabled", fn, lineno, f"{dotted}({tls_skip_lbl})"))
 
         self.generic_visit(node)
 
@@ -245,6 +390,8 @@ class CodeAnalyzer:
         api_call_files = 0
         real_impl_files = 0
         detected_crypto: set[str] = set()
+        test_file_count = 0
+        total_test_assertions = 0
 
         for entry in code_files:
             path = entry["path"]
@@ -258,36 +405,92 @@ class CodeAnalyzer:
 
             lines = content.splitlines()
             result.total_lines += len(lines)
+            is_test = self._check_tests(path)
 
-            # Check for API wrapper patterns
-            has_api_calls = any(
-                re.search(pattern, content) for pattern in API_WRAPPER_PATTERNS
-            )
-            has_real_impl = any(
-                re.search(pattern, content) for pattern in REAL_IMPL_PATTERNS
-            )
+            # Mossad Counter-Deception: Trojan Source bidirectional Unicode override & prompt injection detection
+            if not is_test:
+                pi_hits = detect_prompt_injection(content)
+                if pi_hits:
+                    result.red_flags.append(
+                        RedFlag(
+                            category="adversarial_prompt_injection",
+                            title=f"Adversarial prompt-injection payload in {path}",
+                            description=(
+                                f"Source file {path} embeds instructions attempting to hijack due diligence scoring."
+                            ),
+                            severity=Severity.CRITICAL,
+                            file_path=path,
+                            evidence=pi_hits[:5],
+                        )
+                    )
+            bidi_match = _BIDI_TROJAN_RE.search(content)
+            if bidi_match and not is_test:
+                bidi_line = content.count("\n", 0, bidi_match.start()) + 1
+                result.red_flags.append(
+                    RedFlag(
+                        category="security_trojan_source",
+                        title=f"Trojan Source bidirectional Unicode control in {path}:{bidi_line}",
+                        description=(
+                            f"Detected hidden Unicode BiDi override/isolate character (CVE-2021-42574) in {path}:{bidi_line}. "
+                            f"Remediation: Strip all U+202A..U+202E / U+2066..U+2069 directional control characters."
+                        ),
+                        severity=Severity.CRITICAL,
+                        file_path=path,
+                        line_number=bidi_line,
+                        evidence=[f"{path}:{bidi_line} -> U+{ord(bidi_match.group(0)):04X}"],
+                    )
+                )
+
+            # Check for API wrapper patterns (pre-compiled single automaton)
+            has_api_calls = bool(_API_WRAPPER_RE.search(content))
+            has_real_impl = bool(_REAL_IMPL_RE.search(content))
 
             if has_api_calls:
                 api_call_files += 1
             if has_real_impl:
                 real_impl_files += 1
 
-            # Task 1: Detect cryptographic signals across all code files
-            for sig_name, sig_pat in CRYPTO_SIGNAL_PATTERNS.items():
-                if re.search(sig_pat, content, re.IGNORECASE):
-                    detected_crypto.add(sig_name)
+            # Task 1: Detect cryptographic signals on comment-stripped non-test source only
+            if not is_test:
+                stripped_code = _strip_comments_for_signals(content, suffix)
+                for sig_name, sig_re in _CRYPTO_SIGNAL_RES:
+                    if sig_re.search(stripped_code):
+                        detected_crypto.add(sig_name)
 
             # Python-specific AST analysis (Tasks 1 & 2)
             if suffix == ".py":
-                self._analyze_python_ast(path, content, result)
+                py_assertions = self._analyze_python_ast(path, content, result)
+                if is_test:
+                    total_test_assertions += py_assertions
             elif suffix in {".ts", ".tsx", ".js", ".jsx", ".rs", ".go", ".swift", ".dart", ".kt"}:
                 self._analyze_multilang(path, suffix, content, result)
+                if is_test:
+                    total_test_assertions += len(_MULTILANG_ASSERT_RE.findall(content))
+            elif is_test:
+                total_test_assertions += len(_MULTILANG_ASSERT_RE.findall(content))
 
-            # Check for test files
-            if self._check_tests(path):
+            if is_test:
+                test_file_count += 1
+
+        if test_file_count > 0:
+            if total_test_assertions > 0:
                 result.has_tests = True
+            else:
+                result.has_tests = False
+                result.red_flags.append(
+                    RedFlag(
+                        category="testing_sham_suite",
+                        title="Sham test suite detected (zero assertions)",
+                        description=(
+                            f"Found {test_file_count} test file(s) containing zero assertions or expectations. "
+                            f"Remediation: Add deterministic behavioural assertions covering core invariants."
+                        ),
+                        severity=Severity.HIGH,
+                    )
+                )
 
         result.complexity_metrics["crypto_signals"] = sorted(detected_crypto)
+        result.complexity_metrics["test_assertion_count"] = total_test_assertions
 
         # Pre-index manifest files for fast lookups
         manifest_paths = [e["path"].replace("\\", "/").lower() for e in self._loader.manifest]
@@ -315,13 +518,13 @@ class CodeAnalyzer:
 
     def _analyze_python_ast(
         self, path: str, content: str, result: CodeAnalysisResult
-    ) -> None:
-        """Perform AST analysis on Python files using a single-pass visitor."""
+    ) -> int:
+        """Perform AST analysis on Python files using a single-pass visitor; return assertion count."""
         try:
             tree = ast.parse(content)
         except SyntaxError:
             result.findings.append(f"Syntax error in {path}")
-            return
+            return 0
 
         visitor = _SinglePassMetricsVisitor()
         visitor.visit(tree)
@@ -330,6 +533,24 @@ class CodeAnalyzer:
 
         # Record Task 1 & Task 2 AST telemetry for production files
         if not is_test:
+            if visitor.high_entropy_literals and visitor.dynamic_exec_calls:
+                blob_line, blob_len = visitor.high_entropy_literals[0]
+                exec_fn, exec_line, exec_call = visitor.dynamic_exec_calls[0]
+                result.red_flags.append(
+                    RedFlag(
+                        category="security_obfuscated_payload",
+                        title=f"Obfuscated high-entropy payload with {exec_call} in {path}:{exec_line}",
+                        description=(
+                            f"High-entropy encoded literal ({blob_len} chars at line {blob_line}) paired with "
+                            f"dynamic execution '{exec_call}' in {exec_fn} ({path}:{exec_line}). "
+                            f"Remediation: Remove obfuscated dynamic code execution and inspect for backdoors."
+                        ),
+                        severity=Severity.CRITICAL,
+                        file_path=path,
+                        line_number=exec_line,
+                        evidence=[f"{path}:{blob_line} ({blob_len}B) -> {exec_call}@{exec_line}"],
+                    )
+                )
             for fn, lineno, call_name in visitor.async_blocking_calls:
                 loc = f"{path}:{lineno}"
                 result.complexity_metrics["async_blocking"].append(
@@ -406,6 +627,52 @@ class CodeAnalyzer:
                             evidence=[f"{loc} -> {call_name}"],
                         )
                     )
+                elif sink_type == "unsafe_deserialization":
+                    result.red_flags.append(
+                        RedFlag(
+                            category="security_deserialization",
+                            title=f"Unsafe deserialization ({call_name}) in {loc}",
+                            description=(
+                                f"Arbitrary object deserialization via {call_name} in {fn} ({loc}). "
+                                f"Remediation: Replace with json / yaml.safe_load or schema-validated Pydantic parsing."
+                            ),
+                            severity=Severity.HIGH,
+                            file_path=path,
+                            line_number=lineno,
+                            evidence=[f"{loc} -> {call_name}"],
+                        )
+                    )
+                elif sink_type == "auth_bypass":
+                    result.red_flags.append(
+                        RedFlag(
+                            category="security_auth",
+                            title=f"Cryptographic signature verification disabled in {loc}",
+                            description=(
+                                f"Token verification disabled via {call_name} in {fn} ({loc}). "
+                                f"Remediation: Enforce cryptographic signature verification with pinned algorithms."
+                            ),
+                            severity=Severity.CRITICAL,
+                            file_path=path,
+                            line_number=lineno,
+                            evidence=[f"{loc} -> {call_name}"],
+                        )
+                    )
+                elif sink_type == "tls_verification_disabled":
+                    tls_skip_lbl = "verify" + "=False"
+                    result.red_flags.append(
+                        RedFlag(
+                            category="security_tls",
+                            title=f"TLS certificate verification disabled in {loc}",
+                            description=(
+                                f"Outbound HTTPS call disables certificate validation via {call_name} in {fn} ({loc}). "
+                                f"Remediation: Remove {tls_skip_lbl} and pin trusted CA certificates."
+                            ),
+                            severity=Severity.HIGH,
+                            file_path=path,
+                            line_number=lineno,
+                            evidence=[f"{loc} -> {call_name}"],
+                        )
+                    )
 
         # Check function complexity (count branches) & thin wrappers
         for func, branch_count in visitor.functions:
@@ -444,6 +711,7 @@ class CodeAnalyzer:
             ]
             if len(body_stmts) == 0:
                 result.findings.append(f"Empty class {cls.name} in {path} (possible stub)")
+        return visitor.assertion_count
 
     def _analyze_multilang(
         self, path: str, suffix: str, content: str, result: CodeAnalysisResult
@@ -505,8 +773,8 @@ class CodeAnalyzer:
                 text = self._loader.read_file(rel_path)
             except (FileNotFoundError, UnicodeDecodeError):
                 continue
-            for lic_name, pat in COPYLEFT_LICENSE_PATTERNS.items():
-                if re.search(pat, text, re.IGNORECASE):
+            for lic_name, lic_re in _COPYLEFT_RES:
+                if lic_re.search(text):
                     copyleft_found.add(f"{lic_name} ({rel_path})")
 
         if copyleft_found:

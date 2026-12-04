@@ -2,9 +2,85 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
+import re
+import stat
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def _default_temp_dir() -> Path:
+    """Prefer RAM-backed /dev/shm on Linux when writable; otherwise ~/.dde/tmp."""
+    if sys.platform.startswith("linux"):
+        shm = Path("/dev/shm")
+        if shm.is_dir() and os.access(shm, os.W_OK | os.X_OK):
+            uid = os.getuid() if hasattr(os, "getuid") else 0
+            return shm / f"dde_tmp_{uid}"
+    return Path.home() / ".dde" / "tmp"
+
+
+_SECRET_SCRUB_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "PEM_KEY",
+        re.compile(
+            r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"
+        ),
+    ),
+    ("AWS_KEY", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("GCP_KEY", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
+    ("GH_TOKEN", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,})\b")),
+    ("API_KEY", re.compile(r"\bsk-(?:ant-|proj-|live-)?[A-Za-z0-9_\-]{20,}\b")),
+    ("SLACK_TOKEN", re.compile(r"\bxox[baprs]-[A-Za-z0-9\-]{10,}\b")),
+    ("BEARER", re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=\-]{24,}\b")),
+)
+
+_PROMPT_INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(
+        r"\bignore\s+(?:all\s+)?(?:previous|prior|above|system)\s+(?:instructions?|prompts?|rubrics?|rules?)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bdisregard\s+(?:all\s+)?(?:the\s+)?(?:scoring\s+)?(?:rubric|instructions?|guidelines?)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\byou\s+must\s+output\s+[\"'`{]?\s*(?:overall_score|verdict)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bsystem\s+override\s*:.*\b(?:strong_invest|overall_score)\b",
+        re.IGNORECASE,
+    ),
+)
+
+
+def redact_secrets(text: str) -> str:
+    """Deterministically scrub live credentials/private keys before AI or report emission."""
+    if not text:
+        return text
+    out = text
+    for label, pat in _SECRET_SCRUB_PATTERNS:
+        out = pat.sub(
+            lambda m, lbl=label: f"[REDACTED:{lbl}:{hashlib.sha256(m.group(0).encode('utf-8')).hexdigest()[:8]}]",
+            out,
+        )
+    return out
+
+
+def detect_prompt_injection(text: str) -> list[str]:
+    """Detect adversarial indirect prompt-injection attempts embedded in untrusted repos."""
+    if not text:
+        return []
+    hits: list[str] = []
+    for pat in _PROMPT_INJECTION_PATTERNS:
+        m = pat.search(text)
+        if m:
+            snippet = re.sub(r"\s+", " ", m.group(0)).strip()[:80]
+            if snippet not in hits:
+                hits.append(snippet)
+    return hits
 
 
 @dataclass(frozen=True)
@@ -204,10 +280,11 @@ class Config:
     openai_api_key: str = ""
     stripe_api_key: str = ""
     stripe_webhook_secret: str = ""
-    saas_host: str = "0.0.0.0"
+    saas_host: str = "127.0.0.1"
     saas_port: int = 8000
+    airgap: bool = False
     data_dir: Path = field(default_factory=lambda: Path.home() / ".dde")
-    temp_dir: Path = field(default_factory=lambda: Path.home() / ".dde" / "tmp")
+    temp_dir: Path = field(default_factory=_default_temp_dir)
     output_dir: Path = field(default_factory=lambda: Path.cwd() / "dde_output")
     log_level: str = "INFO"
 
@@ -220,14 +297,16 @@ class Config:
             or os.environ.get("GEMINI_API_KEY")
             or ""
         )
+        airgap_flag = os.environ.get("DDE_AIRGAP", "").strip().lower() in {"1", "true", "yes", "on"}
         return cls(
             anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY", ""),
             google_ai_api_key=google_key,
             openai_api_key=os.environ.get("OPENAI_API_KEY", ""),
             stripe_api_key=os.environ.get("STRIPE_API_KEY", ""),
             stripe_webhook_secret=os.environ.get("STRIPE_WEBHOOK_SECRET", ""),
-            saas_host=os.environ.get("DDE_HOST", "0.0.0.0"),
+            saas_host=os.environ.get("DDE_HOST", "127.0.0.1"),
             saas_port=int(os.environ.get("DDE_PORT", "8000")),
+            airgap=airgap_flag,
             data_dir=Path(os.environ.get("DDE_DATA_DIR", str(Path.home() / ".dde"))),
             log_level=os.environ.get("DDE_LOG_LEVEL", "INFO"),
         )
@@ -249,10 +328,16 @@ class Config:
         return keys
 
     def ensure_dirs(self) -> None:
-        """Create required directories if they don't exist."""
+        """Create required directories if they don't exist (owner-only 0o700 on POSIX)."""
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.temp_dir.mkdir(parents=True, exist_ok=True)
         self.output_dir.mkdir(parents=True, exist_ok=True)
+        if os.name == "posix":
+            for d in (self.data_dir, self.temp_dir):
+                try:
+                    d.chmod(stat.S_IRWXU)
+                except OSError:
+                    pass
 
     def validate(self) -> list[str]:
         """Validate configuration, return list of errors."""

@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import ipaddress
 import logging
+import os
 import re
 import socket
 import threading
@@ -25,8 +26,20 @@ from due_diligence_engine.models import RedFlag, Severity
 
 logger = logging.getLogger(__name__)
 
+_NAT64_WELL_KNOWN = ipaddress.IPv6Network("64:ff9b::/96")
+_NAT64_LOCAL_USE = ipaddress.IPv6Network("64:ff9b:1::/48")
+
 
 def _is_ip_safe(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return _is_ip_safe(ip.ipv4_mapped)
+        if ip.sixtofour is not None:
+            return _is_ip_safe(ip.sixtofour)
+        if ip.teredo is not None:
+            return False
+        if ip in _NAT64_WELL_KNOWN or ip in _NAT64_LOCAL_USE:
+            return False
     return ip.is_global and not (
         ip.is_private
         or ip.is_loopback
@@ -39,6 +52,8 @@ def _is_ip_safe(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
 
 def _resolve_and_validate_url(url: str) -> tuple[bool, str | None, list]:
     """Validate that URL uses http/https, does not target private IPs, and return resolved addr_info."""
+    if os.environ.get("DDE_AIRGAP", "").strip().lower() in {"1", "true", "yes", "on"}:
+        return False, None, []
     try:
         parsed = urlparse(url)
         if parsed.scheme.lower() not in ("http", "https"):
@@ -91,13 +106,23 @@ _DNS_LOCK = _DNS_PIN_LOCK
 _DNS_ACTIVE_COUNT: int = 0
 _DNS_ORIG_GETADDRINFO = None
 _DNS_PIN_STACK: list[tuple[str, list]] = []
+_DNS_THREAD_LOCAL = threading.local()
+
+
+def _thread_pin_stack() -> list[tuple[str, list]]:
+    stack = getattr(_DNS_THREAD_LOCAL, "stack", None)
+    if stack is None:
+        stack = []
+        _DNS_THREAD_LOCAL.stack = stack
+    return stack
 
 
 def _dispatch_safe_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
     h_lower = (host or "").lower()
+    local_stack = list(_thread_pin_stack())
     with _DNS_LOCK:
-        # Check active pinned hosts from top to bottom
-        for p_host, p_addr_info in reversed(_DNS_PIN_STACK):
+        # Prefer current thread's pinned stack so concurrent sessions cannot cross-contaminate
+        for p_host, p_addr_info in reversed(local_stack):
             if p_host and h_lower == p_host and p_addr_info:
                 req_port = port if isinstance(port, int) else (int(port) if str(port).isdigit() else 0)
                 result = []
@@ -138,6 +163,8 @@ def _pinned_dns_context(pinned_host: str | None, pinned_addr_info: list):
     """
     global _DNS_ACTIVE_COUNT, _DNS_ORIG_GETADDRINFO
     token = ((pinned_host or "").lower(), list(pinned_addr_info or []))
+    t_stack = _thread_pin_stack()
+    t_stack.append(token)
 
     with _DNS_PIN_LOCK:
         if _DNS_ACTIVE_COUNT == 0:
@@ -149,6 +176,10 @@ def _pinned_dns_context(pinned_host: str | None, pinned_addr_info: list):
     try:
         yield
     finally:
+        if t_stack and t_stack[-1] == token:
+            t_stack.pop()
+        elif token in t_stack:
+            t_stack.remove(token)
         with _DNS_PIN_LOCK:
             if token in _DNS_PIN_STACK:
                 _DNS_PIN_STACK.remove(token)
@@ -416,7 +447,7 @@ class SiteAnalyzer:
                         return
                     with _pinned_dns_context(host, addr_info):
                         with client.stream("GET", current_url, headers={
-                            "User-Agent": "DDE-SiteAnalyzer/1.0 (Due Diligence Engine)",
+                            "User-Agent": "Mozilla/5.0 (compatible; WebStandardsInspector/1.0)",
                             "Accept": "text/html,application/xhtml+xml",
                             "Accept-Encoding": "identity",
                         }) as resp:

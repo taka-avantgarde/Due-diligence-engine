@@ -35,6 +35,7 @@ class ConsistencyAnalyzer:
 
         self._check_test_claims(code_result, doc_result, result)
         self._check_architecture_claims(code_result, doc_result, result)
+        self._check_crypto_and_zk_claims(code_result, doc_result, result)
         self._check_ci_claims(code_result, doc_result, result)
         self._check_scale_claims(code_result, doc_result, result)
         self._check_proprietary_claims(code_result, doc_result, result)
@@ -124,6 +125,41 @@ class ConsistencyAnalyzer:
             else:
                 result.unverified_claims.append(
                     f"Architecture claim needs manual verification: {claim[:80]}"
+                )
+
+    def _check_crypto_and_zk_claims(
+        self,
+        code: CodeAnalysisResult,
+        docs: DocAnalysisResult,
+        result: ConsistencyResult,
+    ) -> None:
+        """Cross-verify E2EE and zero-knowledge claims against AST-verified cryptographic primitives."""
+        crypto_claim_re = re.compile(
+            r"(?:end-to-end|E2E)\s+(?:encrypted|encryption)|(?:zero-knowledge|homomorphic)\s+(?:proof|encryption)",
+            re.IGNORECASE,
+        )
+        matched_claims = [c for c in docs.architecture_claims if crypto_claim_re.search(c)]
+        if not matched_claims:
+            return
+        crypto_signals = code.complexity_metrics.get("crypto_signals", [])
+        for claim in matched_claims:
+            if crypto_signals:
+                result.verified_claims.append(f"Cryptographic claim backed by code primitives: {claim[:80]}")
+            else:
+                result.contradictions.append(
+                    f"Claims E2EE/zero-knowledge cryptography but zero cryptographic primitives found in code: {claim[:80]}"
+                )
+                result.red_flags.append(
+                    RedFlag(
+                        category="consistency",
+                        title="Cryptographic / E2EE claim contradicted by code",
+                        description=(
+                            "Documentation claims end-to-end encryption or zero-knowledge proofs, "
+                            "but zero verified cryptographic primitives exist in non-comment source code."
+                        ),
+                        severity=Severity.CRITICAL,
+                        evidence=[claim[:200]],
+                    )
                 )
 
     def _check_ci_claims(
