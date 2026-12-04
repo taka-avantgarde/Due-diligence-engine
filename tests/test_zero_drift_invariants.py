@@ -2087,7 +2087,7 @@ def test_v101_readme_20lang_full_parity_and_pdf_quiet_luxury_polish() -> None:
     ]
     for fname in readme_files:
         text = (_ROOT / fname).read_text(encoding="utf-8")
-        for token in ("version-v1.0.1", "v1.0.1", "v1.0.0", "SARIF", "dde_generate_sbom"):
+        for token in ("version-v1.0.2", "v1.0.2", "v1.0.1", "v1.0.0", "SARIF", "dde_generate_sbom"):
             assert token in text, f"{fname} missing {token}"
 
     expected_v101_keys = (

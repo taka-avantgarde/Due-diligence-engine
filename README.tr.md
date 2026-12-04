@@ -76,7 +76,7 @@ python3 -m pip install -U --no-cache-dir git+https://github.com/taka-avantgarde/
 [![GitHub stars](https://img.shields.io/github/stars/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/taka-avantgarde/Due-diligence-engine?style=flat-square&color=000000)](https://github.com/taka-avantgarde/Due-diligence-engine/issues)
 [![Last Commit](https://img.shields.io/github/last-commit/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/commits/main)
-[![Version](https://img.shields.io/badge/version-v1.0.1-000000?style=flat-square)](https://github.com/taka-avantgarde/Due-diligence-engine/releases)
+[![Version](https://img.shields.io/badge/version-v1.0.2-000000?style=flat-square)](https://github.com/taka-avantgarde/Due-diligence-engine/releases)
 
 [![Repo Views](https://komarev.com/ghpvc/?username=taka-avantgarde&repo=Due-diligence-engine&color=5271FF&style=flat-square&label=Repo+Views)](https://github.com/taka-avantgarde/Due-diligence-engine)
 
@@ -462,6 +462,7 @@ A: DDE evaluates the source code, not the badge. A SOC2-certified plaintext-stor
 ## 🗺️ Yol Haritası
 
 **Recently shipped (v1.0.x GA & v0.x)**
+- ✅ **4 Kurum Çok Yönlü Çekirdek Sıkılaştırma (CIA / Mossad / MI6 / Unit 8200) ve Zero-Copy Okuma** (2026-12, v1.0.2): `ctypes.memset` ile RAM anahtar sıfırlama, diske düz metin yazmadan akışlı Zip şifreleme, `OpenAIProvider` için zorunlu `store=False`, `DDE_AIRGAP` izolasyonu ve `snapshot_sha256` bağlı `PurgeCertificate`; SSRF doğrulamalı çalıştırmasız `git clone`, Zip sıkıştırma oranı bombası koruması, Trojan Source BiDi / gizleme / sahte test tespiti, CSPRNG Nonce karantinası ve dolaylı prompt enjeksiyonu tespiti; E2EE/ZKP kod çapraz doğrulaması, `%G?` Git imza geçmişi, AI/SARIF sır maskeleme, medyan uzlaşısı, disk yazmasız `O_RDONLY | O_NOFOLLOW`, AST taint takibi, RFC 6052 NAT64 engellemesi ve 319 başarılı test.
 - ✅ **Tedarik Zinciri Sıkılaştırma (LONGINUS Critical 0 / High 0) ve 20 Dilde Quiet Luxury PDF İyileştirmesi** (2026-11, v1.0.1): GitHub Actions 40 haneli commit SHA ile sabitlendi ve statik yanlış pozitifler giderilerek **LONGINUS v0.7.0 (Critical 0 / High 0)** doğrulandı; kapak, PMI (`Day-1/30/100`), site doğrulama ve kaynak göstergeleri 20 dilde yerelleştirildi, Atlas 4-Axis güvenlik skoru düzeltildi ve rekabet grafikleri (döndürülmüş Y ekseni, 8 yönlü etiket çakışma önleme) yükseltildi.
 - ✅ **Atlas DDE v1.0.0 GA — Sektörel Paketler, CycloneDX 1.6 SBOM, OASIS SARIF 2.1.0 ve Tarihsel Delta Takibi** (2026-11, v1.0.0 GA): `--industry` ile 6 sektör değerlendirme paketi (`messaging_cyber`, `fintech`, `medical`, `ai_agent`, `gaming`, `enterprise_saas`), CycloneDX 1.6 SBOM oluşturucu (`dde sbom` / MCP `dde_generate_sbom`), GitHub Code Scanning/SIEM için **OASIS SARIF 2.1.0 (`--format sarif`)**, tarihsel fark takibi (`--baseline`), nicel M&A PMI (`Day-1 / Day-30 / Day-100`) kestirimi, salt-okunur Unified Diff yamaları ve 20 dilde 9 yerel MCP aracı.
 - ✅ **Atlas DDE Brand Unification, LVMH Quiet Luxury Report Overhaul & `dde batch` Portfolio Mode** (2026-11, v0.6.5): unified official brand to **Atlas DDE**, added multi-repository portfolio comparison (`dde batch <targets>... --pdf`), and upgraded PDF, Markdown, HTML Scorecard, HTML Slides, and CLI outputs to an investment-bank / strategy-firm executive layout — Page 1 All-in-One Executive Summary Sheet (Overall Grade + 5-Dimension Table + Atlas 4-Axis Table + GO/CONDITIONAL/NO-GO Verdict & Top 3 Priority Risks), Quiet Luxury semantic color hierarchy (`#0284c7` sky blue, `#059669` emerald, `#d97706` amber, `#e11d48` pink-red) with thin typography and generous spacing, 2-Column "Company Claim vs. Code Evidence (`file:line` + `○/△/×`)" comparison table, priority-sorted 4-Column Red Flags table, and high-contrast Competitive Matrix. Also includes all v0.6.4 zero-defect security hardening, Native MCP Server (`dde mcp`, 7 tools), Shared Application API (`api.py`), `.agents/skills/` & `ATLAS.md` SSOT governance, 2026 dependency stack (ReportLab 5.1, cryptography 50, Rust python-bidi, google-genai 3.3, pydantic 2.14.3), and 305+ automated unit & E2E regression tests.
@@ -541,6 +542,6 @@ pytest
 
 Created by [Takayuki Miyano](https://github.com/taka-avantgarde) — [Atlas Associates Inc](https://github.com/Atlas-Associates-Inc)
 
-`v1.0.1` — 🌍 20 dilde README · 🔌 Yerel MCP (`dde mcp`) · 🆕 Claude 5.5 & Fable 5.1 · Gemini 4 Argon · Astra (GPT-6.1-Sol) · 🌐 Canlı web araştırması · 5 boyutlu puanlama
+`v1.0.2` — 🌍 20 dilde README · 🔌 Yerel MCP (`dde mcp`) · 🆕 Claude 5.5 & Fable 5.1 · Gemini 4 Argon · Astra (GPT-6.1-Sol) · 🌐 Canlı web araştırması · 5 boyutlu puanlama
 
 </div>

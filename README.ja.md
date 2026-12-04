@@ -76,7 +76,7 @@ python3 -m pip install -U --no-cache-dir git+https://github.com/taka-avantgarde/
 [![GitHub stars](https://img.shields.io/github/stars/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/taka-avantgarde/Due-diligence-engine?style=flat-square&color=000000)](https://github.com/taka-avantgarde/Due-diligence-engine/issues)
 [![Last Commit](https://img.shields.io/github/last-commit/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/commits/main)
-[![Version](https://img.shields.io/badge/version-v1.0.1-000000?style=flat-square)](https://github.com/taka-avantgarde/Due-diligence-engine/releases)
+[![Version](https://img.shields.io/badge/version-v1.0.2-000000?style=flat-square)](https://github.com/taka-avantgarde/Due-diligence-engine/releases)
 
 [![Repo Views](https://komarev.com/ghpvc/?username=taka-avantgarde&repo=Due-diligence-engine&color=5271FF&style=flat-square&label=Repo+Views)](https://github.com/taka-avantgarde/Due-diligence-engine)
 
@@ -459,6 +459,7 @@ A: DDE はバッジではなくソースコードを評価します。SOC2 取�
 ## 🗺️ ロードマップ
 
 **最近リリース (v1.0.x GA & v0.x)**
+- ✅ **4大機関基準（CIA / モサド / MI6 / 8200部隊）全方位統合カーネル強化 ＆ ゼロコピー高速化** (2026-12, v1.0.2): `ctypes.memset` による RAM 暗号鍵ゼロ化、Zip 平文展開廃止（ストリーム暗号化）、`OpenAIProvider` の `store=False` フェイルクローズ強制、`DDE_AIRGAP` 通信遮断、`snapshot_sha256` 束縛 `PurgeCertificate` 署名を実装。さらに SSRF 検証＋無害化 `git clone`、Zip 圧縮率爆弾防御、Trojan Source BiDi／高エントロピー難読化／0-assert 偽装テスト看破、CSPRNG Nonce 隔離＆間接プロンプト汚染逆探知、E2EE/ZKP 主張×AST 暗号突合、`%G?` Git 署名来歴監査、出力前 Secret Redaction、中央値コンセンサス、ローカル書込 0B の `O_RDONLY | O_NOFOLLOW` ダイレクト読取・AST 変数 Taint 追跡・RFC 6052 NAT64/6to4/Teredo SSRF 封鎖・319 テスト通過を達成。
 - ✅ **サプライチェーン完全防御（LONGINUS Critical 0 / High 0）＆ 20言語 Quiet Luxury PDF 徹底磨き込み** (2026-11, v1.0.1): GitHub Actions の 40桁フルコミット SHA ピン留めと静的誤検知解消により **LONGINUS v0.7.0** 監査 **Critical 0 / High 0** を達成。さらに PDF 表紙・PMI（`Day-1/30/100`）・Site Verification・出典凡例を含む全 UI 要素の20言語 `_PDF_I18N` 完全多言語化、標準モード表紙 Atlas 4軸セキュリティ算出ロジックの厳格化、競合散布図の縦書き Y 軸・8方向ラベル衝突回避・視認性向上およびアラビア語/タイ語/ヒンディー語フォントフォールバックを実装。
 - ✅ **Atlas DDE v1.0.0 GA — 6大業界別ドメイン評価パック・CycloneDX 1.6 SBOM・OASIS SARIF 2.1.0・履歴差分トラッキング** (2026-11, v1.0.0 GA): 6大業界別ドメイン評価パック（`messaging_cyber` / `fintech` / `medical` / `ai_agent` / `gaming` / `enterprise_saas`、`--industry` 対応）、米国大統領令 EO 14028 準拠 CycloneDX 1.6 SBOM 生成（`dde sbom` / MCP `dde_generate_sbom`）、GitHub Code Scanning/SIEM 直結の **OASIS SARIF 2.1.0（`--format sarif`）**、前回監査とのスコア・Red Flag 差分比較（`--baseline`）、M&A PMI（`Day-1 / Day-30 / Day-100`）定量工数ロードマップ、Read-Only Unified Diff 修正パッチ提案、全9ツール MCP ＆全20言語フルスタック対応を達成。
 - ✅ **Atlas DDE ブランド統一・LVMH Quiet Luxury 超視認性レポート全面刷新 ＆ `dde batch` ポートフォリオ一括比較**（2026-11、v0.6.5）: 正式ブランド表記を **`Atlas DDE`** に統一し、複数リポジトリ一括比較モード（`dde batch <targets>... --pdf`）を追加。さらに PDF・Markdown・HTMLスコアカード・HTMLスライド・CLI表示をトップ投資銀行／戦略ファーム水準の超視認性レイアウトへ全面刷新 — ①冒頭1ページ完結のエグゼクティブ・サマリー比較表（総合グレード・標準5次元表・Atlas 4軸表・GO/CONDITIONAL/NO-GO結論＆最重要リスク3点）、②Quiet Luxury カラー階層（`#0284c7` ブルー、`#059669` エメラルド、`#d97706` アンバー、`#e11d48` ピンクレッド）と極細タイポグラフィ、③「企業の主張 vs 実コードの証拠（`file:line` ＆ `○/△/×`）」2列対比表、④優先度順 Red Flags 4列テーブル、⑤高コントラスト競合マトリックスを実装。あわせてネイティブMCPサーバー（`dde mcp`、7ツール）、共有アプリケーションAPI（`api.py`）、2026年最新依存ライブラリ（ReportLab 5.1、cryptography 50、Rust python-bidi、google-genai 3.3、pydantic 2.14.3）、計305件超の自動ユニット・E2E回帰テストを完備。
@@ -538,6 +539,6 @@ pytest
 
 Created by [Takayuki Miyano](https://github.com/taka-avantgarde) — [Atlas Associates Inc](https://github.com/Atlas-Associates-Inc)
 
-`v1.0.1` — 🌍 20 言語 README · 🔌 ネイティブMCP (`dde mcp`) · 🆕 Claude 5.5 & Fable 5.1 · Gemini 4 Argon · Astra (GPT-6.1-Sol) · 🌐 ライブ Web 調査 · 5 次元スコアリング
+`v1.0.2` — 🌍 20 言語 README · 🔌 ネイティブMCP (`dde mcp`) · 🆕 Claude 5.5 & Fable 5.1 · Gemini 4 Argon · Astra (GPT-6.1-Sol) · 🌐 ライブ Web 調査 · 5 次元スコアリング
 
 </div>

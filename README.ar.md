@@ -76,7 +76,7 @@ python3 -m pip install -U --no-cache-dir git+https://github.com/taka-avantgarde/
 [![GitHub stars](https://img.shields.io/github/stars/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/taka-avantgarde/Due-diligence-engine?style=flat-square&color=000000)](https://github.com/taka-avantgarde/Due-diligence-engine/issues)
 [![Last Commit](https://img.shields.io/github/last-commit/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/commits/main)
-[![Version](https://img.shields.io/badge/version-v1.0.1-000000?style=flat-square)](https://github.com/taka-avantgarde/Due-diligence-engine/releases)
+[![Version](https://img.shields.io/badge/version-v1.0.2-000000?style=flat-square)](https://github.com/taka-avantgarde/Due-diligence-engine/releases)
 
 [![Repo Views](https://komarev.com/ghpvc/?username=taka-avantgarde&repo=Due-diligence-engine&color=5271FF&style=flat-square&label=Repo+Views)](https://github.com/taka-avantgarde/Due-diligence-engine)
 
@@ -464,6 +464,7 @@ dde analyze owner/repo
 ## 🗺️ خريطة الطريق
 
 **أُطلق مؤخرًا (v1.0.x GA & v0.x)**
+- ✅ **التحصين الشامل للنواة (CIA / الموساد / MI6 / الوحدة 8200) والاستيعاب الصفري** (2026-12, v1.0.2): تصفير مفاتيح الذاكرة عبر `ctypes.memset`، استيعاب Zip المتدفق دون نص واضح على القرص، فرض `store=False` في `OpenAIProvider`، عزل `DDE_AIRGAP`، وربط `PurgeCertificate` بـ `snapshot_sha256`؛ استنساخ `git clone` محصن ضد SSRF ودون تنفيذ، صد قنابل ضغط Zip، كشف Trojan Source BiDi والتعتيم والاختبارات الوهمية، وعزل Nonce وكشف حقن المطالبات غير المباشر؛ مطابقة ادعاءات E2EE/ZKP مع الكود، تدقيق توقيعات Git `%G?`، تنقيح الأسرار في مخرجات AI/SARIF، إجماع الوسيط، قراءة `O_RDONLY | O_NOFOLLOW` دون كتابة، تتبع Taint في AST، وحظر NAT64 (RFC 6052) مع اجتياز 319 اختبارًا.
 - ✅ **تعزيز سلسلة التوريد (LONGINUS Critical 0 / High 0) وصقل تقارير PDF الفاخرة بـ 20 لغة** (2026-11, v1.0.1): تثبيت GitHub Actions بتوقيع SHA الكامل من 40 محرفًا واجتياز تدقيق **LONGINUS v0.7.0** بنتيجة **Critical 0 / High 0**؛ تعريب كامل لعناوين الغلاف وجداول PMI (`Day-1/30/100`) والتحقق من الموقع عبر 20 لغة، وتصحيح حساب أمان Atlas 4-Axis وتطوير الرسوم التنافسية بتفادي تداخل التسميات ودعم كامل للخطوط العربية.
 - ✅ **الإطلاق الرسمي Atlas DDE v1.0.0 GA — حزم التقييم القطاعية وCycloneDX 1.6 SBOM وOASIS SARIF 2.1.0** (2026-11, v1.0.0 GA): إضافة 6 حزم تقييم قطاعية (`messaging_cyber`, `fintech`, `medical`, `ai_agent`, `gaming`, `enterprise_saas` عبر `--industry`)، ومولّد CycloneDX 1.6 SBOM (`dde sbom` / MCP `dde_generate_sbom`)، ومخرجات **OASIS SARIF 2.1.0 (`--format sarif`)** لـ GitHub Code Scanning وSIEM، والتتبع التاريخي للفروقات (`--baseline`)، ومقدّر خطة الاندماج PMI (`Day-1 / Day-30 / Day-100`)، ومقترحات التصحيح Unified Diff للعرض فقط، و9 أدوات MCP بـ 20 لغة.
 - ✅ **توحيد العلامة التجارية `Atlas DDE`، وتحديث تقارير LVMH Quiet Luxury، ووضع مقارنة المحافظ `dde batch`** (2026-11، v0.6.5): توحيد العلامة التجارية الرسمية إلى **Atlas DDE**، وإضافة وضع المقارنة المجمّعة للمستودعات (`dde batch <targets>... --pdf`)، وترقية مخرجات PDF وMarkdown وبطاقات HTML وشرائح العرض وCLI إلى تخطيط تنفيذي بمستوى بنوك الاستثمار وشركات الاستشارات الاستراتيجية — الصفحة 1 كجدول ملخص تنفيذي شامل (الدرجة الكلية + جدول الأبعاد الخمسة + جدول محاور Atlas الأربعة + القرار GO/CONDITIONAL/NO-GO وأهم 3 مخاطر)، نظام ألوان Quiet Luxury (`#0284c7`، `#059669`، `#d97706`، `#e11d48`) بخطوط رفيعة، جدول مقارنة من عمودين «ادعاء الشركة مقابل دليل الكود (`ملف:سطر` + `○/△/×`)»، جدول الإشارات الحمراء من 4 أعمدة مرتب حسب الأولوية، ومصفوفة تنافسية عالية التباين. يشمل أيضًا كافة تعزيزات الأمان Zero-Defect للإصدار v0.6.4، وخادم MCP المدمج (`dde mcp`، 7 أدوات)، وواجهة التطبيق المشتركة (`api.py`)، ومهارات `.agents/skills/` وحوكمة SSOT (`ATLAS.md`)، واعتماديات 2026 (ReportLab 5.1، cryptography 50، python-bidi المبني على Rust، google-genai 3.3، pydantic 2.14.3)، وأكثر من 305 اختبارات مؤتمتة.
@@ -545,6 +546,6 @@ pytest
 
 Created by [Takayuki Miyano](https://github.com/taka-avantgarde) — [Atlas Associates Inc](https://github.com/Atlas-Associates-Inc)
 
-`v1.0.1` — 🌍 ملفات README بـ 20 لغة · 🔌 MCP مدمج (`dde mcp`) · 🆕 Claude 5.5 & Fable 5.1 · Gemini 4 Argon · Astra (GPT-6.1-Sol) · 🌐 بحث ويب مباشر · نظام نقاط بخمسة أبعاد
+`v1.0.2` — 🌍 ملفات README بـ 20 لغة · 🔌 MCP مدمج (`dde mcp`) · 🆕 Claude 5.5 & Fable 5.1 · Gemini 4 Argon · Astra (GPT-6.1-Sol) · 🌐 بحث ويب مباشر · نظام نقاط بخمسة أبعاد
 
 </div>

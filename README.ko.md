@@ -76,7 +76,7 @@ python3 -m pip install -U --no-cache-dir git+https://github.com/taka-avantgarde/
 [![GitHub stars](https://img.shields.io/github/stars/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/taka-avantgarde/Due-diligence-engine?style=flat-square&color=000000)](https://github.com/taka-avantgarde/Due-diligence-engine/issues)
 [![Last Commit](https://img.shields.io/github/last-commit/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/commits/main)
-[![Version](https://img.shields.io/badge/version-v1.0.1-000000?style=flat-square)](https://github.com/taka-avantgarde/Due-diligence-engine/releases)
+[![Version](https://img.shields.io/badge/version-v1.0.2-000000?style=flat-square)](https://github.com/taka-avantgarde/Due-diligence-engine/releases)
 
 [![Repo Views](https://komarev.com/ghpvc/?username=taka-avantgarde&repo=Due-diligence-engine&color=5271FF&style=flat-square&label=Repo+Views)](https://github.com/taka-avantgarde/Due-diligence-engine)
 
@@ -462,6 +462,7 @@ A: DDE evaluates the source code, not the badge. A SOC2-certified plaintext-stor
 ## 🗺️ 로드맵
 
 **Recently shipped (v1.0.x GA & v0.x)**
+- ✅ **4대 기관 기준(CIA / 모사드 / MI6 / 8200부대) 전방위 커널 강화 및 제로 카피 수집** (2026-12, v1.0.2): `ctypes.memset` 기반 RAM 키 제로화, 평문 디스크 잔류 없는 스트리밍 Zip 암호화, `OpenAIProvider` `store=False` 강제, `DDE_AIRGAP` 격리 및 `snapshot_sha256` 결합 `PurgeCertificate` 서명을 구현했습니다; SSRF 검증 무실행 `git clone`, Zip 압축률 폭탄 방어, Trojan Source BiDi / 난독화 / 0-assert 가짜 테스트 탐지, CSPRNG Nonce 격리 및 간접 프롬프트 인젝션 탐지를 추가했습니다; E2EE/ZKP 교차 검증, `%G?` Git 서명 추적, AI/SARIF 시크릿 마스킹, 중앙값 합의, 무쓰기 `O_RDONLY | O_NOFOLLOW` 직접 읽기, AST 변수 Taint 추적, RFC 6052 NAT64 차단을 적용해 319개 테스트를 통과했습니다.
 - ✅ **공급망 보안 강화 (LONGINUS Critical 0 / High 0) 및 20개국어 Quiet Luxury PDF 정교화** (2026-11, v1.0.1): GitHub Actions 40자리 Commit SHA 고정 및 정적 오탐 제거로 **LONGINUS v0.7.0 Critical 0 / High 0** 달성; 표지·PMI (`Day-1/30/100`)·사이트 검증·범례의 20개국어 완전 현지화, 표준 모드 Atlas 4축 보안 점수 보정 및 경쟁사 포지셔닝 차트(회전 Y축·8방향 라벨 충돌 회피·가독성 향상) 개선.
 - ✅ **Atlas DDE v1.0.0 GA — 6대 산업별 도메인 팩, CycloneDX 1.6 SBOM, OASIS SARIF 2.1.0 & 이력 비교** (2026-11, v1.0.0 GA): 6대 산업 평가 팩(`messaging_cyber`, `fintech`, `medical`, `ai_agent`, `gaming`, `enterprise_saas` — `--industry`), CycloneDX 1.6 SBOM 생성기(`dde sbom` / MCP `dde_generate_sbom`), GitHub Code Scanning/SIEM 연동 **OASIS SARIF 2.1.0 (`--format sarif`)**, 이력 점수 델타 추적(`--baseline`), M&A PMI(`Day-1 / Day-30 / Day-100`) 공수 추정, 읽기 전용 Unified Diff 패치 제안 및 9개 네이티브 MCP 도구 제공.
 - ✅ **Atlas DDE Brand Unification, LVMH Quiet Luxury Report Overhaul & `dde batch` Portfolio Mode** (2026-11, v0.6.5): unified official brand to **Atlas DDE**, added multi-repository portfolio comparison (`dde batch <targets>... --pdf`), and upgraded PDF, Markdown, HTML Scorecard, HTML Slides, and CLI outputs to an investment-bank / strategy-firm executive layout — Page 1 All-in-One Executive Summary Sheet (Overall Grade + 5-Dimension Table + Atlas 4-Axis Table + GO/CONDITIONAL/NO-GO Verdict & Top 3 Priority Risks), Quiet Luxury semantic color hierarchy (`#0284c7` sky blue, `#059669` emerald, `#d97706` amber, `#e11d48` pink-red) with thin typography and generous spacing, 2-Column "Company Claim vs. Code Evidence (`file:line` + `○/△/×`)" comparison table, priority-sorted 4-Column Red Flags table, and high-contrast Competitive Matrix. Also includes all v0.6.4 zero-defect security hardening, Native MCP Server (`dde mcp`, 7 tools), Shared Application API (`api.py`), `.agents/skills/` & `ATLAS.md` SSOT governance, 2026 dependency stack (ReportLab 5.1, cryptography 50, Rust python-bidi, google-genai 3.3, pydantic 2.14.3), and 305+ automated unit & E2E regression tests.
@@ -541,6 +542,6 @@ pytest
 
 Created by [Takayuki Miyano](https://github.com/taka-avantgarde) — [Atlas Associates Inc](https://github.com/Atlas-Associates-Inc)
 
-`v1.0.1` — 🌍 20개 국어 README · 🔌 네이티브 MCP (`dde mcp`) · 🆕 Claude 5.5 & Fable 5.1 · Gemini 4 Argon · Astra (GPT-6.1-Sol) · 🌐 실시간 웹 조사 · 5차원 스코어링
+`v1.0.2` — 🌍 20개 국어 README · 🔌 네이티브 MCP (`dde mcp`) · 🆕 Claude 5.5 & Fable 5.1 · Gemini 4 Argon · Astra (GPT-6.1-Sol) · 🌐 실시간 웹 조사 · 5차원 스코어링
 
 </div>

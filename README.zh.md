@@ -76,7 +76,7 @@ python3 -m pip install -U --no-cache-dir git+https://github.com/taka-avantgarde/
 [![GitHub stars](https://img.shields.io/github/stars/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/taka-avantgarde/Due-diligence-engine?style=flat-square&color=000000)](https://github.com/taka-avantgarde/Due-diligence-engine/issues)
 [![Last Commit](https://img.shields.io/github/last-commit/taka-avantgarde/Due-diligence-engine?style=flat-square&color=5271FF)](https://github.com/taka-avantgarde/Due-diligence-engine/commits/main)
-[![Version](https://img.shields.io/badge/version-v1.0.1-000000?style=flat-square)](https://github.com/taka-avantgarde/Due-diligence-engine/releases)
+[![Version](https://img.shields.io/badge/version-v1.0.2-000000?style=flat-square)](https://github.com/taka-avantgarde/Due-diligence-engine/releases)
 
 [![Repo Views](https://komarev.com/ghpvc/?username=taka-avantgarde&repo=Due-diligence-engine&color=5271FF&style=flat-square&label=Repo+Views)](https://github.com/taka-avantgarde/Due-diligence-engine)
 
@@ -462,6 +462,7 @@ A: DDE evaluates the source code, not the badge. A SOC2-certified plaintext-stor
 ## 🗺️ 路线图
 
 **Recently shipped (v1.0.x GA & v0.x)**
+- ✅ **四大机构基准（CIA / 摩萨德 / MI6 / 8200部队）全方位内核加固与零拷贝摄取** (2026-12, v1.0.2): 实现 `ctypes.memset` 内存密钥清零、无明文落盘的流式 Zip 加密摄取、`OpenAIProvider` 强制 `store=False`、`DDE_AIRGAP` 断网隔离及绑定 `snapshot_sha256` 的 `PurgeCertificate` 签名；新增 SSRF 校验无执行 `git clone`、Zip 压缩比炸弹防护、Trojan Source BiDi / 高熵混淆 / 零断言伪造测试识别、CSPRNG Nonce 隔离与间接提示词注入反制；完成 E2EE/ZKP 声明与 AST 密码学交叉验证、`%G?` Git 签名溯源、AI/SARIF 输出脱敏、中位数共识、零磁盘写入 `O_RDONLY | O_NOFOLLOW` 直读、AST 污点追踪、RFC 6052 NAT64 阻断，并通过 319 项测试。
 - ✅ **供应链加固（LONGINUS Critical 0 / High 0）与 20 语言 Quiet Luxury PDF 全面精修** (2026-11, v1.0.1): 将 GitHub Actions 锁定至 40 位完整 Commit SHA 并消除静态误报，通过 **LONGINUS v0.7.0** 审计 **Critical 0 / High 0**；实现封面、PMI (`Day-1/30/100`)、站点验证与图例的 20 语言完整本地化，修正标准模式 Atlas 四轴安全分计算，升级竞品散点图（旋转 Y 轴、8 向标签避让与更清晰字号）。
 - ✅ **Atlas DDE v1.0.0 GA — 六大行业评估包、CycloneDX 1.6 SBOM、OASIS SARIF 2.1.0 与历史趋势对比** (2026-11, v1.0.0 GA): 新增 6 大行业专项评估包（`messaging_cyber`、`fintech`、`medical`、`ai_agent`、`gaming`、`enterprise_saas`，支持 `--industry`）、EO 14028 CycloneDX 1.6 SBOM 生成器（`dde sbom` / MCP `dde_generate_sbom`）、直连 GitHub Code Scanning/SIEM 的 **OASIS SARIF 2.1.0 (`--format sarif`)**、历史基线对比（`--baseline`）、M&A PMI（`Day-1 / Day-30 / Day-100`）人天估算、只读 Unified Diff 补丁建议及 9 个原生 MCP 工具全 20 语言支持。
 - ✅ **Atlas DDE Brand Unification, LVMH Quiet Luxury Report Overhaul & `dde batch` Portfolio Mode** (2026-11, v0.6.5): unified official brand to **Atlas DDE**, added multi-repository portfolio comparison (`dde batch <targets>... --pdf`), and upgraded PDF, Markdown, HTML Scorecard, HTML Slides, and CLI outputs to an investment-bank / strategy-firm executive layout — Page 1 All-in-One Executive Summary Sheet (Overall Grade + 5-Dimension Table + Atlas 4-Axis Table + GO/CONDITIONAL/NO-GO Verdict & Top 3 Priority Risks), Quiet Luxury semantic color hierarchy (`#0284c7` sky blue, `#059669` emerald, `#d97706` amber, `#e11d48` pink-red) with thin typography and generous spacing, 2-Column "Company Claim vs. Code Evidence (`file:line` + `○/△/×`)" comparison table, priority-sorted 4-Column Red Flags table, and high-contrast Competitive Matrix. Also includes all v0.6.4 zero-defect security hardening, Native MCP Server (`dde mcp`, 7 tools), Shared Application API (`api.py`), `.agents/skills/` & `ATLAS.md` SSOT governance, 2026 dependency stack (ReportLab 5.1, cryptography 50, Rust python-bidi, google-genai 3.3, pydantic 2.14.3), and 305+ automated unit & E2E regression tests.
@@ -541,6 +542,6 @@ pytest
 
 Created by [Takayuki Miyano](https://github.com/taka-avantgarde) — [Atlas Associates Inc](https://github.com/Atlas-Associates-Inc)
 
-`v1.0.1` — 🌍 20 语言 README · 🔌 原生 MCP (`dde mcp`) · 🆕 Claude 5.5 & Fable 5.1 · Gemini 4 Argon · Astra (GPT-6.1-Sol) · 🌐 实时网页调研 · 5 维度评分
+`v1.0.2` — 🌍 20 语言 README · 🔌 原生 MCP (`dde mcp`) · 🆕 Claude 5.5 & Fable 5.1 · Gemini 4 Argon · Astra (GPT-6.1-Sol) · 🌐 实时网页调研 · 5 维度评分
 
 </div>
