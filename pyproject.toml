@@ -64,15 +64,15 @@ dependencies = [
 # cross-verification path (`dde analyze` with managed API keys). The local-only
 # `dde prompt --pdf` flow needs NONE of these.
 byok = [
-    "anthropic>=2.20.0",
-    "google-genai>=3.9.0",
-    "openai>=3.68.0",
+    "anthropic>=2.22.0",
+    "google-genai>=3.11.1",
+    "openai>=3.73.0",
 ]
 dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
-    "ruff>=0.17.7",
+    "ruff>=0.17.8",
 ]
 
 [project.urls]
