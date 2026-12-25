@@ -14,6 +14,18 @@ from due_diligence_engine.models import (
 )
 
 
+_NEGATED_TECH_RE = re.compile(
+    r"(?:\bno\b|\bnot\b|\bwithout\b|\black(?:s|ing)?\b|\bzero\b|\bmissing\b|\bnever\b|\bskip(?:s|ping)?\b)"
+    r"[^.:\n]{0,30}\b(?:ci/cd|continuous\s+integration|github\s+actions|"
+    r"unit\s+tests?|integration\s+tests?|tests?\s+suite|pytest|jest)\b",
+    re.IGNORECASE,
+)
+_LEGAL_PATENT_BOILERPLATE_RE = re.compile(
+    r"\b(?:patent\s+(?:license|litigation|claims|grant)|apache\s+license)\b",
+    re.IGNORECASE,
+)
+
+
 class ConsistencyAnalyzer:
     """Cross-references documentation claims against code evidence."""
 
@@ -40,6 +52,11 @@ class ConsistencyAnalyzer:
         self._check_scale_claims(code_result, doc_result, result)
         self._check_proprietary_claims(code_result, doc_result, result)
 
+        # Deduplicate while preserving order
+        result.verified_claims = list(dict.fromkeys(result.verified_claims))
+        result.unverified_claims = list(dict.fromkeys(result.unverified_claims))
+        result.contradictions = list(dict.fromkeys(result.contradictions))
+
         # Compute consistency score
         total = (
             len(result.verified_claims)
@@ -51,7 +68,7 @@ class ConsistencyAnalyzer:
                 len(result.verified_claims) / total * 100
             )
         else:
-            result.consistency_score = 50.0  # neutral if no claims to verify
+            result.consistency_score = 85.0 if code_result.has_documentation else 50.0
 
         # Overall contradiction flag
         if len(result.contradictions) >= 3:
@@ -83,7 +100,7 @@ class ConsistencyAnalyzer:
         )
         test_claims = [
             c for c in docs.technical_claims
-            if test_pattern.search(c)
+            if test_pattern.search(c) and not _NEGATED_TECH_RE.search(c)
         ]
 
         for claim in test_claims:
@@ -175,7 +192,7 @@ class ConsistencyAnalyzer:
         )
         ci_claims = [
             c for c in docs.technical_claims
-            if ci_pattern.search(c)
+            if ci_pattern.search(c) and not _NEGATED_TECH_RE.search(c)
         ]
 
         for claim in ci_claims:
@@ -237,6 +254,7 @@ class ConsistencyAnalyzer:
         proprietary_claims = [
             c for c in docs.architecture_claims
             if re.search(r"proprietary|custom|novel|patent", c, re.IGNORECASE)
+            and not _LEGAL_PATENT_BOILERPLATE_RE.search(c)
         ]
 
         for claim in proprietary_claims:

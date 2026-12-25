@@ -671,8 +671,10 @@ class Scorer:
         if actual_langs & legacy_langs:
             base -= 2
 
-        # Dependency freshness proxy: more deps = potentially more modern ecosystem
-        if code.dependency_count > 30:
+        # Modern ecosystem & quality signals (do NOT reward bloated dependency counts)
+        if code.complexity_metrics.get("crypto_signals"):
+            base += 1
+        if code.has_tests and not code.complexity_metrics.get("async_blocking_calls") and code.total_lines >= 2000:
             base += 1
         if code.has_ci_cd:
             base += 1
@@ -702,11 +704,11 @@ class Scorer:
         code = result.code_analysis
         base = 3  # Start at "Layered"
 
-        if code.total_files > 20:
+        if code.total_files > 15:
             base = 4
-        if code.total_files > 50 and len(code.languages) >= 2:
+        if code.total_files > 30:
             base = 5
-        if code.total_files > 100:
+        if code.total_files > 80 or (code.total_lines > 8000 and code.api_wrapper_ratio < 0.25):
             base += 1
         if code.has_ci_cd and code.has_tests:
             base += 1
@@ -730,7 +732,7 @@ class Scorer:
             return max(1, min(4, int(score / 15)))
 
         # Map consistency_score (0-100) to level (1-10)
-        level = max(1, min(10, int(score / 10)))
+        level = max(1, min(10, int(round(score / 10.0)) or 1))
         return level
 
     def _determine_security_level(self, result: AnalysisResult) -> int:

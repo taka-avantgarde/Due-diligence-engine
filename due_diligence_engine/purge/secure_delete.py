@@ -206,7 +206,8 @@ class SecurePurger:
 
     def _sign_certificate(self, cert: PurgeCertificate) -> None:
         """Sign the canonical payload without changing its verification hash."""
-        cert.method = "DoD 5220.22-M (0x00, 0xFF, random; fsync each pass)"
+        if not cert.method or cert.method in {"cryptographic_erasure", "dod_5220_22_m_3pass"}:
+            cert.method = "DoD 5220.22-M (0x00, 0xFF, random; fsync each pass)"
         cert.signature = self._signing_key.sign(
             cert._sign_payload(), ec.ECDSA(hashes.SHA256())
         ).hex()

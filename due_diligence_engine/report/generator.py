@@ -110,7 +110,7 @@ def _build_patch_snippet(flag: Any) -> str:
 
 def _determine_verdict(overall_score: float, has_critical_blocker: bool) -> str:
     """Return institutional M&A verdict: GO, CONDITIONAL, or NO-GO."""
-    if has_critical_blocker or overall_score < 55.0:
+    if has_critical_blocker or overall_score < 60.0:
         return "NO-GO"
     if overall_score >= 75.0:
         return "GO"

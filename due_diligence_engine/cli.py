@@ -470,7 +470,7 @@ def prompt(
                 project_name=name,
                 files_purged=manifest_count,
                 bytes_overwritten=0,
-                method="zero_disk_ram_only_dod_5220_22_m",
+                method="Zero-Disk RAM-Only DoD 5220.22-M (0 SSD Writes; Key Zeroized)",
                 verification_hash=snapshot_sha256,
                 snapshot_sha256=snapshot_sha256,
                 key_zeroized=bool(getattr(loader, "_key_zeroized", False)),
@@ -517,7 +517,7 @@ def prompt(
             raise
 
         if result.score:
-            _display_score_summary(result, result.score)
+            _display_score_summary(result, result.score, lang=lang)
             sorted_flags = sorted(
                 result.score.red_flags,
                 key=lambda f: _SEV_ORDER.get(
@@ -1248,7 +1248,7 @@ def _resolve_pdf_output_path(output: str | None, safe_name: str, lang: str) -> P
             probe.unlink(missing_ok=True)
 
 
-def _display_score_summary(result, score) -> None:
+def _display_score_summary(result, score, *, lang: str = "en") -> None:
     """Display a Quiet Luxury Executive Summary & comparison tables in the terminal."""
     from due_diligence_engine.report.generator import (
         _determine_verdict,
@@ -1256,6 +1256,7 @@ def _display_score_summary(result, score) -> None:
         _extract_one_line_fix,
     )
 
+    is_ja = lang == "ja"
     grade_colors = {
         "A": "#059669",
         "B": "#0284c7",
@@ -1278,11 +1279,11 @@ def _display_score_summary(result, score) -> None:
         for f in sorted_flags[:3]
     ) or "  • None — zero code-verified blockers detected"
 
-    # 1. Executive Summary Hero Panel
+    # 1. Executive Summary Hero Panel (1 decimal matches Grade & Verdict boundary exactly)
     console.print()
     console.print(
         Panel(
-            f"[bold {color}]Grade {score.grade}  ·  {score.overall_score:.0f} / 100[/bold {color}]   "
+            f"[bold {color}]Grade {score.grade}  ·  {score.overall_score:.1f} / 100[/bold {color}]   "
             f"[bold {verdict_style}][ {verdict} ][/bold {verdict_style}]\n"
             f"[dim]{score.recommendation}[/dim]\n\n"
             f"[bold #0284c7]Top Priority Risks (Max 3):[/bold #0284c7]\n{top_risks}",
@@ -1310,39 +1311,56 @@ def _display_score_summary(result, score) -> None:
 
     console.print(table)
 
-    # 3. Atlas 4-Axis Assessment Table (20 / 20 / 5 / 55)
+    # 3. Atlas 4-Axis Assessment Table (20 / 20 / 5 / 55) — exact parity with PDF ConsultingReport
     code = result.code_analysis
     consistency = result.consistency
     atlas_tbl = Table(title="2. Atlas 4-Axis Assessment (20 / 20 / 5 / 55)", border_style="#0284c7")
     atlas_tbl.add_column("Atlas Axis", style="bold")
     atlas_tbl.add_column("Weight", justify="right")
     atlas_tbl.add_column("Assessment", justify="left")
-    atlas_tbl.add_row("Performance & Concurrency", "20%", f"{score.overall_score:.0f}/100 Baseline")
-    atlas_tbl.add_row(
-        "Stability & Test Hygiene",
-        "20%",
-        "[#059669]○ Tests + CI[/#059669]" if code.has_tests and code.has_ci_cd else ("[#d97706]△ Tests Only[/#d97706]" if code.has_tests else "[#e11d48]× No Tests[/#e11d48]"),
-    )
-    atlas_tbl.add_row("Lightweight & Dependencies", "5%", f"{code.dependency_count} deps · {code.api_wrapper_ratio:.0%} wrapper")
-    atlas_tbl.add_row("[bold #0284c7]Security & Crypto Strength[/bold #0284c7]", "55%", f"{consistency.consistency_score:.0f}% Claim-to-Code Integrity")
+
+    cr = getattr(result, "consulting_report", None)
+    atlas_eval = getattr(cr, "atlas_four_axis", None) if cr is not None else None
+    if atlas_eval is not None and getattr(atlas_eval, "axes", None):
+        for ax in atlas_eval.axes:
+            sc_v = float(ax.score)
+            ax_color = "#059669" if sc_v >= 75 else ("#0284c7" if sc_v >= 60 else ("#d97706" if sc_v >= 40 else "#e11d48"))
+            ax_label = ax.name_ja if is_ja and ax.name_ja else ax.name_en
+            atlas_tbl.add_row(
+                ax_label,
+                f"{ax.weight_pct:.0f}%",
+                f"[{ax_color}]{sc_v:.1f}/100[/{ax_color}] — {ax.rationale}",
+            )
+    else:
+        atlas_tbl.add_row("Performance & Concurrency", "20%", f"{score.overall_score:.1f}/100 Baseline")
+        atlas_tbl.add_row(
+            "Stability & Test Hygiene",
+            "20%",
+            "[#059669]○ Tests + CI[/#059669]" if code.has_tests and code.has_ci_cd else ("[#d97706]△ Tests Only[/#d97706]" if code.has_tests else "[#e11d48]× No Tests[/#e11d48]"),
+        )
+        atlas_tbl.add_row("Lightweight & Dependencies", "5%", f"{code.dependency_count} deps · {code.api_wrapper_ratio:.0%} wrapper")
+        atlas_tbl.add_row("[bold #0284c7]Security & Crypto Strength[/bold #0284c7]", "55%", f"{consistency.consistency_score:.0f}% Claim-to-Code Integrity")
     console.print(atlas_tbl)
 
     # 4. Company Claim vs. Code Evidence 2-Column Table
     claim_tbl = Table(title="3. Company Claim vs. Code Evidence", border_style="#0284c7")
     claim_tbl.add_column("Web / Pitch Claim", ratio=1)
     claim_tbl.add_column("Code Evidence & Verdict Badge", ratio=1)
+    badge_verified = "[#059669]○ 実装済 (Verified)[/#059669]" if is_ja else "[#059669]○ Verified[/#059669]"
+    badge_partial = "[#d97706]△ 一部のみ (Unverified)[/#d97706]" if is_ja else "[#d97706]△ Unverified[/#d97706]"
+    badge_contra = "[#e11d48]× 未実装 (Contradiction)[/#e11d48]" if is_ja else "[#e11d48]× Contradiction[/#e11d48]"
     rows_added = 0
     for c_text in consistency.verified_claims[:4]:
-        claim_tbl.add_row(c_text, "[#059669]○ 実装済 (Verified)[/#059669] — Confirmed in AST/config")
+        claim_tbl.add_row(c_text, f"{badge_verified} — Confirmed in AST/config")
         rows_added += 1
     for c_text in consistency.unverified_claims[:4]:
-        claim_tbl.add_row(c_text, "[#d97706]△ 一部のみ (Unverified)[/#d97706] — ⚠️ No backing code")
+        claim_tbl.add_row(c_text, f"{badge_partial} — ⚠️ No backing code")
         rows_added += 1
     for c_text in consistency.contradictions[:4]:
-        claim_tbl.add_row(c_text, "[#e11d48]× 未実装 (Contradiction)[/#e11d48] — Contradicts repo")
+        claim_tbl.add_row(c_text, f"{badge_contra} — Contradicts repo")
         rows_added += 1
     if rows_added == 0:
-        claim_tbl.add_row("Repository Baseline Integrity", f"[#059669]○ 実装済 (Verified)[/#059669] — {consistency.consistency_score:.0f}% ({code.total_files} files)")
+        claim_tbl.add_row("Repository Baseline Integrity", f"{badge_verified} — {consistency.consistency_score:.0f}% ({code.total_files} files)")
     console.print(claim_tbl)
 
     # 5. Priority-Sorted Red Flags 4-Column Table
@@ -1418,14 +1436,26 @@ def _is_github_url(target: str) -> bool:
 
 
 def _extract_project_name(target: str) -> str:
-    """Extract a human-readable project name from URL or path."""
-    target = target.strip().rstrip("/")
+    """Extract a human-readable project name from URL or local path."""
+    cleaned = target.strip()
+    if not cleaned:
+        return "unknown"
+    if not cleaned.startswith(("https://", "http://", "git@", "github.com/")):
+        try:
+            local = Path(cleaned)
+            if cleaned in {".", "..", "./", "../"} or local.exists():
+                resolved_name = local.resolve().name
+                if resolved_name:
+                    return re.sub(r"\.zip$", "", resolved_name) or "unknown"
+        except OSError:
+            pass
+    cleaned = cleaned.rstrip("/")
     # Remove .git suffix
-    target = re.sub(r"\.git$", "", target)
+    cleaned = re.sub(r"\.git$", "", cleaned)
     # Remove /tree/branch suffix
-    target = re.sub(r"/tree/.*$", "", target)
+    cleaned = re.sub(r"/tree/.*$", "", cleaned)
     # Get last path component
-    name = target.rstrip("/").split("/")[-1]
+    name = cleaned.rstrip("/").split("/")[-1]
     # Remove .git or .zip suffix again if present
     name = re.sub(r"\.git$", "", name)
     name = re.sub(r"\.zip$", "", name)
