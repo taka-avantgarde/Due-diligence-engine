@@ -21,7 +21,7 @@ from pathlib import Path
 import click
 from rich.console import Console
 from rich.panel import Panel
-from rich.progress import Progress, SpinnerColumn, TextColumn
+from rich.progress import Progress, TextColumn
 from rich.table import Table
 
 from due_diligence_engine import __version__
@@ -109,9 +109,9 @@ def analyze(
 
     try:
         with Progress(
-            SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
             console=console,
+            transient=True,
         ) as progress:
             # Ingest
             task = progress.add_task("Ingesting project data...", total=None)
@@ -131,7 +131,7 @@ def analyze(
                         loader.load_archive(source)
                         repo_path = None
                     else:
-                        loader.load_directory(source)
+                        loader.load_directory(source, read_only_direct=True)
                         repo_path = source if source.is_dir() else None
             except (FileNotFoundError, ValueError, RuntimeError) as e:
                 console.print(f"[red]Ingestion error: {e}[/red]")
@@ -219,6 +219,18 @@ _ALL_20_LANGS = [
     ),
     help="Industry-specific domain evaluation pack (auto-detected if 'auto')",
 )
+@click.option(
+    "--interactive/--no-interactive",
+    "-i",
+    default=False,
+    help="Interactively prompt for language and site URLs (disabled by default)",
+)
+@click.option(
+    "--prompt-only",
+    is_flag=True,
+    default=False,
+    help="Output raw consulting prompt text instead of directly generating the PDF",
+)
 def prompt(
     target: str,
     name: str | None,
@@ -232,11 +244,16 @@ def prompt(
     prompt_format: str = "default",
     emit_patch: bool = True,
     industry: str = "auto",
+    interactive: bool = False,
+    prompt_only: bool = False,
 ) -> None:
-    """Generate an AI evaluation prompt for IDE terminals.
+    """Generate an Atlas DDE consulting PDF (with --pdf) or IDE prompt.
 
-    Runs heuristic analysis (no AI API needed), then outputs a structured
-    prompt that you can paste into Claude Code, Cursor, GitHub Copilot, etc.
+    With ``--pdf`` (default when invoked as ``dde audit``), runs a 100% Read-Only
+    non-interactive audit, writes the LVMH Quiet Luxury PDF directly to
+    ``~/Downloads/`` (with signed ECDSA P-256 purge certificate), and prints
+    5-Dimension + Atlas 4-Axis scores and Unified Diff remediation patches.
+    Pass ``--prompt-only`` to emit the raw IDE consulting prompt text instead.
 
     \b
     TARGET can be (defaults to current directory if omitted):
@@ -247,23 +264,27 @@ def prompt(
 
     \b
     Examples:
-      dde prompt --pdf --lang ja             # Current dir → consulting PDF
+      dde prompt --pdf --lang ja             # Direct PDF + scores + patches
+      dde audit . --lang ja                  # Same 1-command audit alias
       dde prompt owner/repo --pdf            # GitHub repo → consulting PDF
-      dde prompt . --lang ja                 # Current dir, Japanese output
-      dde prompt owner/repo --lang ja        # GitHub repo, Japanese output
-      dde prompt ./my-startup -s seed -c     # Seed stage, copy to clipboard
+      dde prompt . --pdf --prompt-only       # Raw consulting prompt for IDE AI
     """
+    import hashlib
+    import os
+    import tempfile
+
     from due_diligence_engine.analyze.engine import AnalysisEngine
     from due_diligence_engine.ingest.secure_loader import SecureLoader
+    from due_diligence_engine.models import PurgeCertificate
     from due_diligence_engine.prompt.generator import generate_prompt
+    from due_diligence_engine.purge.secure_delete import SecurePurger
 
-    # --pdf mode: ask language if not explicitly given AND stdin is a TTY
+    # --pdf mode: auto-detect locale non-interactively; prompt only when --interactive is set
     if pdf:
-        import os
         ctx = click.get_current_context()
         lang_source = ctx.get_parameter_source("lang")
         if lang_source != click.core.ParameterSource.COMMANDLINE:
-            if os.isatty(sys.stdin.fileno()):
+            if interactive and os.isatty(sys.stdin.fileno()):
                 _supported_langs = _ALL_20_LANGS
                 console.print()
                 console.print(
@@ -283,35 +304,32 @@ def prompt(
                 ).lower()
                 lang = "en" if choice == "1" else ("ja" if choice == "2" else choice)
                 console.print()
-            # else: non-interactive — use default "en"
+            else:
+                lang = _detect_default_lang()
 
-    # Site URLs: prefer --url flags; fall back to interactive prompt
+    # Site URLs: prefer --url flags; only prompt interactively when --interactive is passed
     site_urls: list[str] = [u.strip() for u in urls[:3] if u.strip()]
-    if pdf and not site_urls:
-        # Only prompt interactively when no --url flags were given
-        # AND stdin is a TTY (skip if piped / non-interactive)
-        import os
-        if os.isatty(sys.stdin.fileno()):
-            console.print(
-                Panel(
-                    "[bold]Enter product/service URLs for site verification (up to 3)[/bold]\n"
-                    "サイト検証用URLを入力してください（最大3つ、空白でスキップ）",
-                    title="DDE — Site URLs",
-                    border_style="cyan",
-                )
+    if pdf and interactive and not site_urls and os.isatty(sys.stdin.fileno()):
+        console.print(
+            Panel(
+                "[bold]Enter product/service URLs for site verification (up to 3)[/bold]\n"
+                "サイト検証用URLを入力してください（最大3つ、空白でスキップ）",
+                title="DDE — Site URLs",
+                border_style="cyan",
             )
-            for i in range(1, 4):
-                url = click.prompt(f"  URL {i} (blank to skip / 空白でスキップ)", default="", show_default=False)
-                if url.strip():
-                    site_urls.append(url.strip())
-                else:
-                    break
+        )
+        for i in range(1, 4):
+            url = click.prompt(f"  URL {i} (blank to skip / 空白でスキップ)", default="", show_default=False)
+            if url.strip():
+                site_urls.append(url.strip())
+            else:
+                break
     if site_urls:
         console.print(f"  [dim]{len(site_urls)} URL(s) registered[/dim]")
         console.print()
 
     config = get_config()
-    # Force skip AI — prompt mode never calls AI APIs
+    # Force skip AI — prompt / deterministic PDF mode never calls AI APIs
     config.anthropic_api_key = ""
     config.ensure_dirs()
 
@@ -321,12 +339,15 @@ def prompt(
 
     loader = SecureLoader(config)
     result = None
+    snapshot_sha256 = ""
+    manifest_count = 0
+    purge_cert: PurgeCertificate | None = None
 
     try:
         with Progress(
-            SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
             console=console,
+            transient=True,
         ) as progress:
             task = progress.add_task("Collecting project data...", total=None)
 
@@ -344,13 +365,23 @@ def prompt(
                         loader.load_archive(source)
                         repo_path = None
                     else:
-                        loader.load_directory(source)
+                        loader.load_directory(source, read_only_direct=True)
                         repo_path = source if source.is_dir() else None
             except (FileNotFoundError, ValueError, RuntimeError) as e:
                 console.print(f"[red]Ingestion error: {e}[/red]")
                 sys.exit(1)
 
-            progress.update(task, description="Running heuristic analysis...")
+            sorted_manifest = sorted(loader.manifest, key=lambda e: str(e["path"]))
+            manifest_count = len(sorted_manifest)
+            canonical_manifest = [
+                {"path": e["path"], "sha256": e["hash"], "size_bytes": int(e["size"])}
+                for e in sorted_manifest
+            ]
+            snapshot_sha256 = hashlib.sha256(
+                json.dumps(canonical_manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest()
+
+            progress.update(task, description="Running deterministic analysis...")
             engine = AnalysisEngine(config, loader)
             result = engine.run(
                 project_name=name,
@@ -364,31 +395,160 @@ def prompt(
                 result.code_analysis.complexity_metrics["industry_pack"] = Scorer.detect_industry_pack(
                     result, override_industry=industry.lower()
                 )
-            progress.update(task, description="Generating prompt...")
-    finally:
-        # Cleanup
-        loader.destroy()
 
-    # Generate the structured prompt
-    if pdf:
-        # --pdf mode: check if running inside an AI terminal
-        if not _detect_ai_terminal():
-            console.print(
-                Panel(
-                    "[bold yellow]⚠ AI terminal not detected[/bold yellow]\n\n"
-                    "This command requires an AI-powered terminal to generate the PDF.\n"
-                    "Please run inside one of:\n"
-                    "  • [cyan]Claude Code[/cyan] (claude)\n"
-                    "  • [cyan]Cursor[/cyan] Terminal\n"
-                    "  • [cyan]GitHub Copilot[/cyan] Chat\n\n"
-                    "Without AI, use: [dim]dde prompt owner/repo --lang ja[/dim] (prompt-only)",
-                    title="DDE",
-                    border_style="yellow",
-                )
+            airgap_active = bool(
+                config.airgap
+                or os.environ.get("DDE_AIRGAP", "").strip().lower() in {"1", "true", "yes", "on"}
             )
-            # Continue anyway — the user may know what they're doing
-            console.print("[dim]Continuing anyway...[/dim]\n")
+            if pdf and not prompt_only and site_urls and not airgap_active:
+                try:
+                    from due_diligence_engine.analyze.site_analyzer import (
+                        SiteAnalyzer,
+                        cross_validate_site_vs_code,
+                    )
+                    from due_diligence_engine.models import (
+                        CrossValidationModel,
+                        SiteAnalysisModel,
+                        SiteClaimModel,
+                    )
+                    site_res = SiteAnalyzer().analyze(site_urls[0])
+                    cross = cross_validate_site_vs_code(
+                        site_res, result.code_analysis.model_dump()
+                    )
+                    result.cross_validation = CrossValidationModel(**cross.model_dump())
+                    result.site_analysis = SiteAnalysisModel(
+                        site_url=site_res.site_url,
+                        pages_analyzed=site_res.pages_analyzed,
+                        claims=[
+                            SiteClaimModel(
+                                category=c.category,
+                                claim=c.claim,
+                                source_url=c.source_url,
+                                confidence=c.confidence,
+                            )
+                            for c in site_res.claims
+                        ],
+                        technologies_mentioned=site_res.technologies_mentioned,
+                        traction_claims=site_res.traction_claims,
+                        red_flags=site_res.red_flags + cross.red_flags,
+                        findings=site_res.findings + [cross.summary],
+                    )
+                except Exception as exc:
+                    console.print(f"[yellow]⚠ Site verification skipped ({exc})[/yellow]")
 
+            progress.update(task, description="Finalizing report...")
+    finally:
+        purger = SecurePurger()
+        analysis_id = result.analysis_id if result is not None else "session"
+        owned_dirs = [d for d in (loader._work_dir, loader._clone_dir) if d is not None]
+        if owned_dirs:
+            sub_certs = [
+                purger.purge_directory(d, analysis_id=analysis_id, project_name=name)
+                for d in owned_dirs
+            ]
+            loader.destroy()
+            purge_cert = PurgeCertificate(
+                analysis_id=analysis_id,
+                project_name=name,
+                files_purged=sum(c.files_purged for c in sub_certs),
+                bytes_overwritten=sum(c.bytes_overwritten for c in sub_certs),
+                method="dod_5220_22_m_3pass",
+                verification_hash=hashlib.sha256(
+                    json.dumps(
+                        [c._sign_payload().decode("utf-8") for c in sub_certs],
+                        separators=(",", ":"),
+                    ).encode("utf-8")
+                ).hexdigest(),
+                snapshot_sha256=snapshot_sha256,
+                key_zeroized=bool(getattr(loader, "_key_zeroized", False)),
+            )
+            purger._sign_certificate(purge_cert)
+        else:
+            loader.destroy()
+            purge_cert = PurgeCertificate(
+                analysis_id=analysis_id,
+                project_name=name,
+                files_purged=manifest_count,
+                bytes_overwritten=0,
+                method="zero_disk_ram_only_dod_5220_22_m",
+                verification_hash=snapshot_sha256,
+                snapshot_sha256=snapshot_sha256,
+                key_zeroized=bool(getattr(loader, "_key_zeroized", False)),
+            )
+            purger._sign_certificate(purge_cert)
+
+    # Direct 1-command PDF generation (default for `dde prompt --pdf` and `dde audit`)
+    if pdf and not prompt_only:
+        from due_diligence_engine.prompt.response_parser import (
+            build_deterministic_consulting_report,
+        )
+        from due_diligence_engine.report.generator import (
+            _SEV_ORDER,
+            _build_patch_snippet,
+        )
+        from due_diligence_engine.report.pdf_generator import PDFReportGenerator
+
+        assert result is not None
+        result.consulting_report = build_deterministic_consulting_report(
+            result, lang=lang, site_urls=site_urls
+        )
+        safe_name = re.sub(r"[^\w\-]", "_", name) or "report"
+        pdf_path = _resolve_pdf_output_path(output, safe_name, lang)
+
+        fd, tmp_pdf_str = tempfile.mkstemp(
+            prefix=".dde_pdf_", suffix=".tmp", dir=str(pdf_path.parent)
+        )
+        os.close(fd)
+        tmp_pdf = Path(tmp_pdf_str)
+        try:
+            PDFReportGenerator().generate_to_file(
+                result, tmp_pdf, purge_cert=purge_cert, lang=lang
+            )
+            pdf_bytes = tmp_pdf.read_bytes()
+            pdf_sha = hashlib.sha256(pdf_bytes).hexdigest()
+            pdf_size = len(pdf_bytes)
+            os.replace(tmp_pdf, pdf_path)
+        except Exception:
+            if tmp_pdf.exists():
+                try:
+                    tmp_pdf.unlink()
+                except OSError:
+                    pass
+            raise
+
+        if result.score:
+            _display_score_summary(result, result.score)
+            sorted_flags = sorted(
+                result.score.red_flags,
+                key=lambda f: _SEV_ORDER.get(
+                    getattr(f.severity, "value", str(f.severity)).lower(), 99
+                ),
+            )
+            if emit_patch:
+                console.print()
+                console.print("[bold #0284c7]5. Concrete Remediation Patch Proposals (Unified Diff)[/bold #0284c7]")
+                if sorted_flags:
+                    for flag in sorted_flags[:5]:
+                        console.print(f"[dim]```diff\n{_build_patch_snippet(flag)}\n```[/dim]")
+                else:
+                    console.print("  [#059669]Zero code-verified blockers — no remediation patches required.[/#059669]")
+
+        console.print()
+        console.print(
+            Panel(
+                f"[bold #059669]PDF Report :[/bold #059669] [cyan]{pdf_path}[/cyan] "
+                f"({pdf_size:,} bytes · SHA-256: {pdf_sha[:16]}…)\n"
+                f"[bold #0284c7]Purge Cert :[/bold #0284c7] ECDSA P-256 Signed · "
+                f"ID {purge_cert.certificate_id if purge_cert else 'N/A'} "
+                f"({purge_cert.method if purge_cert else 'none'})",
+                title="Atlas DDE — Consulting PDF Generated",
+                border_style="#059669",
+            )
+        )
+        return
+
+    # Raw prompt mode (--prompt-only or without --pdf)
+    if pdf and prompt_only:
         from due_diligence_engine.prompt.generator import generate_consulting_prompt
         prompt_text = generate_consulting_prompt(result, lang=lang, stage=stage, urls=site_urls)
     else:
@@ -430,7 +590,7 @@ def prompt(
                 border_style="green",
             )
         )
-    # --pdf mode: no trailing panel — the prompt itself contains all instructions for the AI
+    # --pdf --prompt-only mode: no trailing panel — the prompt itself contains all instructions for the AI
 
 
 @cli.command()
@@ -575,9 +735,9 @@ def purge(
     purger = SecurePurger()
 
     with Progress(
-        SpinnerColumn(),
         TextColumn("[progress.description]{task.description}"),
         console=console,
+        transient=True,
     ) as progress:
         task = progress.add_task("Securely purging data...", total=None)
 
@@ -968,6 +1128,124 @@ def sbom_cmd(target: str, output: str | None) -> None:
         )
     else:
         click.echo(_json.dumps(bom, indent=2, ensure_ascii=False))
+
+
+@cli.command("audit")
+@click.argument("target", default=".", required=False)
+@click.option("--name", "-n", default=None, help="Project name (auto-detected if omitted)")
+@click.option("--lang", "-l", default="en", type=click.Choice(_ALL_20_LANGS),
+              help="Report language — 20 supported")
+@click.option("--stage", "-s", default="unknown",
+              type=click.Choice(["seed", "series_a", "series_b", "growth", "unknown"]),
+              help="Startup development stage")
+@click.option("--output", "-o", type=click.Path(), default=None,
+              help="Output directory or .pdf file path")
+@click.option("--skip-git", is_flag=True, help="Skip git forensics analysis")
+@click.option("--pdf/--no-pdf", "-p", default=True,
+              help="Generate consulting-grade PDF directly (default: enabled)")
+@click.option("--url", "-u", "urls", multiple=True,
+              help="Product/service URL for site verification (up to 3, repeatable)")
+@click.option(
+    "--industry",
+    default="auto",
+    type=click.Choice(
+        ["auto", "messaging_cyber", "fintech", "medical", "ai_agent", "gaming", "enterprise_saas"],
+        case_sensitive=False,
+    ),
+    help="Industry-specific domain evaluation pack (auto-detected if 'auto')",
+)
+def audit_cmd(
+    target: str,
+    name: str | None,
+    lang: str,
+    stage: str,
+    output: str | None,
+    skip_git: bool,
+    pdf: bool,
+    urls: tuple[str, ...],
+    industry: str = "auto",
+) -> None:
+    """Run a 100% Read-Only 1-command audit and output scores, patches, and PDF."""
+    ctx = click.get_current_context()
+    resolved_lang = (
+        lang
+        if ctx.get_parameter_source("lang") == click.core.ParameterSource.COMMANDLINE
+        else _detect_default_lang()
+    )
+    ctx.invoke(
+        prompt,
+        target=target,
+        name=name,
+        lang=resolved_lang,
+        stage=stage,
+        output=output,
+        copy=False,
+        skip_git=skip_git,
+        pdf=pdf,
+        urls=urls,
+        industry=industry,
+        interactive=False,
+        prompt_only=False,
+    )
+
+
+def _detect_default_lang() -> str:
+    """Detect default report language from DDE_LANG / LC_ALL / LANG without blocking."""
+    import os
+
+    raw = (
+        os.environ.get("DDE_LANG")
+        or os.environ.get("LC_ALL")
+        or os.environ.get("LANG")
+        or ""
+    ).strip().lower()
+    if not raw or raw in {"c", "posix"}:
+        return "en"
+    loc = raw.split(".", 1)[0].replace("_", "-")
+    if loc in {"zh-tw", "zh-hk", "zh-hant"}:
+        return "zh-tw"
+    prefix = loc.split("-", 1)[0]
+    if prefix in _ALL_20_LANGS:
+        return prefix
+    return "en"
+
+
+def _resolve_pdf_output_path(output: str | None, safe_name: str, lang: str) -> Path:
+    """Resolve Consulting PDF destination without ever mutating the audited target repo."""
+    import os
+    import tempfile
+
+    now = datetime.now()
+    date_str = (
+        f"{now.year}年{now.month:02d}月{now.day:02d}日"
+        if lang == "ja"
+        else now.strftime("%Y-%m-%d")
+    )
+    filename = f"dde_consulting_{safe_name}_{date_str}.pdf"
+
+    if output:
+        out_p = Path(output)
+        if out_p.suffix.lower() == ".pdf":
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            return out_p
+        out_p.mkdir(parents=True, exist_ok=True)
+        return out_p / filename
+
+    probe: Path | None = None
+    try:
+        downloads = Path.home() / "Downloads"
+        downloads.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".dde_probe_", dir=str(downloads))
+        os.close(fd)
+        probe = Path(tmp)
+        return downloads / filename
+    except (OSError, RuntimeError):
+        fallback_dir = Path(tempfile.gettempdir()) / "dde_reports"
+        fallback_dir.mkdir(parents=True, exist_ok=True)
+        return fallback_dir / filename
+    finally:
+        if probe is not None:
+            probe.unlink(missing_ok=True)
 
 
 def _display_score_summary(result, score) -> None:

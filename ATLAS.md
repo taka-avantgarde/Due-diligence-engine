@@ -23,7 +23,7 @@
 due_diligence_engine/
 ├── __init__.py          # Version SSOT (__version__)
 ├── api.py               # Shared Application API (Programmatic Audit Engine)
-├── cli.py               # CLI entrypoint (dde prompt, dde audit, dde score, dde mcp, dde purge)
+├── cli.py               # CLI entrypoint (dde prompt, dde audit, dde analyze, dde batch, dde sbom, dde mcp, dde purge)
 ├── config.py            # Model & Pricing SSOT (MODELS, PROVIDER_MODEL_COSTS, BYOK_DEFAULT_MODELS)
 ├── mcp_server.py        # Native Model Context Protocol (MCP) Server ("dde mcp")
 ├── maintenance.py       # SSOT consistency & release gate checker ("check --profile quick|release")

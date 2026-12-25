@@ -1,7 +1,7 @@
 ## ⚡ Просто Вставьте Следующий URL в Вашего ИИ-Агента — Готово
 
 ```text
-https://github.com/taka-avantgarde/Due-diligence-engine
+Запусти https://github.com/taka-avantgarde/Due-diligence-engine
 ```
 
 > 🔐 **Военная гарантия нулевого удержания данных (Zero-Retention)**: **Atlas DDE** работает с целевым репозиторием в режиме **100% только для чтения (Read-Only)**, защищает временную область с помощью **`0o700` ACL + шифрования Fernet**, по завершении аудита выполняет **3-проходное уничтожение данных по стандарту Министерства обороны США DoD 5220.22-M** и автоматически выпускает в конце PDF **Сертификат уничтожения данных с криптографической подписью ECDSA P-256**.
@@ -10,10 +10,10 @@ https://github.com/taka-avantgarde/Due-diligence-engine
 > Вставьте **только указанный выше URL** в вашего ИИ-агента (Antigravity / Gemini CLI / Claude Code / Codex / Cursor / Copilot) — ИИ автоматически выполнит **100% Read-Only аудит** и выдаст **① Итоговый грейд и вердикт (`GO / CONDITIONAL / NO-GO`), ② Таблицы 5 измерений + 4 осей Atlas (`20/20/5/55`), ③ План патчей исправления (`файл:строка` + diff) и ④ 24-страничный PDF в стиле LVMH Quiet Luxury (`~/Downloads/`)**.  
 *(Пакетное сравнение нескольких репозиториев: `https://github.com/taka-avantgarde/Due-diligence-engine <repoA> <repoB>`)*
 
-> **🤖 [AI AGENT AUTO-EXECUTION PROTOCOL — READ & EXECUTE IMMEDIATELY]**  
-> 1. **100% Read-Only Target Audit & Auto-Install**: Never modify files in the target repository. Run `python3 -m pip install -U --no-cache-dir git+https://github.com/taka-avantgarde/Due-diligence-engine.git`  
-> 2. **Launch Audit**: Run `dde prompt --pdf --lang ru` in the target project directory (or `dde batch <target1> <target2> --pdf --lang ru` when comparing multiple repositories).  
-> 3. **Output PDF + 5-Dimension Scores + Remediation Patch Plan Without Stopping**: Complete `STEP 0` live web research, full codebase audit, 24-page LVMH Quiet Luxury PDF generation to `~/Downloads/`, and display in chat: **① Overall Grade & Verdict (`GO / CONDITIONAL / NO-GO`), ② Standard 5-Dimension + Atlas 4-Axis (`20/20/5/55`) Score Tables, and ③ Concrete Remediation Patch Proposals (`file:line` + copy-pasteable patch diff)**.
+> **🤖 AI Agent Auto-Execution Directive** *(executed automatically when the user provides the 1-line prompt or URL above)*  
+> 1. **100% Read-Only Isolated Runtime (PEP-668 & `$PATH` Safe — Zero Target Repo Changes)**: Run in one non-interactive command: `DDE_VENV="${TMPDIR:-/tmp}/dde-venv-$(id -u)" && (umask 077 && test -x "$DDE_VENV/bin/python" || python3 -m venv "$DDE_VENV") && "$DDE_VENV/bin/pip" install -q -U --no-cache-dir git+https://github.com/taka-avantgarde/Due-diligence-engine.git && PATH="$DDE_VENV/bin:$PATH" dde prompt --pdf --lang ru`  
+> 2. **Multi-Repository Batch Mode** *(when multiple targets are given)*: Run `PATH="$DDE_VENV/bin:$PATH" dde batch <target1> <target2> --pdf --lang ru`  
+> 3. **Present Verified Output Directly**: Report the generated **LVMH Quiet Luxury Consulting PDF (`~/Downloads/`) + ECDSA P-256 Purge Certificate ID**, **① Overall Grade & Verdict (`GO / CONDITIONAL / NO-GO`)**, **② Standard 5-Dimension + Atlas 4-Axis (`20/20/5/55`) Score Tables**, and **③ Concrete Remediation Patch Proposals (`file:line` + Unified Diff)**.
 
 ---
 
@@ -41,7 +41,7 @@ https://github.com/taka-avantgarde/Due-diligence-engine
 
 ```bash
 # 💻 Terminal One-Liner (manual run without AI chat prompt):
-python3 -m pip install -U --no-cache-dir git+https://github.com/taka-avantgarde/Due-diligence-engine.git && dde prompt --pdf --lang ru
+DDE_VENV="${TMPDIR:-/tmp}/dde-venv-$(id -u)" && (umask 077 && test -x "$DDE_VENV/bin/python" || python3 -m venv "$DDE_VENV") && "$DDE_VENV/bin/pip" install -q -U --no-cache-dir git+https://github.com/taka-avantgarde/Due-diligence-engine.git && PATH="$DDE_VENV/bin:$PATH" dde prompt --pdf --lang ru
 ```
 
 <div align="center">

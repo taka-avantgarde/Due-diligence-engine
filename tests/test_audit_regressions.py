@@ -1036,3 +1036,61 @@ def test_secure_loader_shred_tree_error_propagation(tmp_path):
     # Cleanup properly
     loader.destroy()
     assert loader._work_dir is None
+
+
+# ===========================================================================
+# 20. 1-Command Non-Interactive PDF & `dde audit` Alias Regression Tests
+# ===========================================================================
+def test_one_command_non_interactive_pdf_and_audit_alias(tmp_path, monkeypatch):
+    """Verify `dde prompt --pdf` and `dde audit` run non-interactively, Read-Only, and emit signed PDFs."""
+    repo = tmp_path / "sample_repo"
+    repo.mkdir()
+    (repo / "app.py").write_text(
+        "def add(a: int, b: int) -> int:\n    return a + b\n",
+        encoding="utf-8",
+    )
+    (repo / "test_app.py").write_text(
+        "from app import add\ndef test_add():\n    assert add(1, 2) == 3\n",
+        encoding="utf-8",
+    )
+    (repo / "README.md").write_text("# Sample Repo\nSimple tested utility.\n", encoding="utf-8")
+    before_files = sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*"))
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-should-never-be-used")
+    monkeypatch.setenv("OPENAI_API_KEY", "fake-should-never-be-used")
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-should-never-be-used")
+
+    with patch("due_diligence_engine.ai.providers.create_provider", side_effect=AssertionError("AI must not be called")):
+        runner = CliRunner()
+
+        # 1. `dde prompt --pdf --lang ja` produces PDF directly with zero stdin
+        out_ja = tmp_path / "out_ja"
+        res_ja = runner.invoke(cli, ["prompt", str(repo), "--pdf", "--lang", "ja", "-o", str(out_ja)])
+        assert res_ja.exit_code == 0, f"dde prompt --pdf failed: {res_ja.output}"
+        ja_pdfs = list(out_ja.glob("dde_consulting_*.pdf"))
+        assert len(ja_pdfs) == 1
+        assert ja_pdfs[0].read_bytes().startswith(b"%PDF-")
+        assert ja_pdfs[0].stat().st_size > 5000
+        assert "Atlas 4-Axis" in res_ja.output
+        assert "ECDSA P-256" in res_ja.output
+        assert any(v in res_ja.output for v in ("GO", "CONDITIONAL", "NO-GO"))
+
+        # Target repo must remain 100% untouched
+        after_files = sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*"))
+        assert after_files == before_files
+
+        # 2. `dde audit --lang ar` (Arabic RTL) produces valid PDF directly
+        out_ar = tmp_path / "out_ar"
+        res_ar = runner.invoke(cli, ["audit", str(repo), "--lang", "ar", "-o", str(out_ar)])
+        assert res_ar.exit_code == 0, f"dde audit --lang ar failed: {res_ar.output}"
+        ar_pdfs = list(out_ar.glob("dde_consulting_*.pdf"))
+        assert len(ar_pdfs) == 1
+        assert ar_pdfs[0].read_bytes().startswith(b"%PDF-")
+        assert ar_pdfs[0].stat().st_size > 5000
+
+        # 3. `dde prompt --pdf --prompt-only` preserves raw IDE prompt text without writing PDF
+        out_raw = tmp_path / "out_raw"
+        res_raw = runner.invoke(cli, ["prompt", str(repo), "--pdf", "--prompt-only"])
+        assert res_raw.exit_code == 0, f"dde prompt --pdf --prompt-only failed: {res_raw.output}"
+        assert "STEP 0" in res_raw.output or "dimension_scores" in res_raw.output
+        assert not out_raw.exists()
