@@ -2046,13 +2046,13 @@ def test_longinus_v070_patch_parity_and_workflow_pinning():
     )
 
     startup_wf = (_ROOT / ".github" / "workflows" / "example-startup.yml").read_text(encoding="utf-8")
-    assert "taka-avantgarde/Due-diligence-engine@f8ce82d0698373a7df90fe06eab4468ca438be09 # v1.0.1" in startup_wf
+    assert "taka-avantgarde/Due-diligence-engine@93b7644090c8336894c751b13e24ca9e0411b21f # v1.0.2" in startup_wf
     assert "taka-avantgarde/Due-diligence-engine@main" not in startup_wf
     assert ("Atlas-Associates-Inc" + "/Due-diligence-engine") not in startup_wf
 
     security_wf = (_ROOT / ".github" / "workflows" / "security-audit.yml").read_text(encoding="utf-8")
-    assert "google/osv-scanner-action/osv-scanner-action@b1d267aea5211fa648d9d442fa64b90dbdcbdd36 # v2.7.0" in security_wf
-    assert not re.search(r"uses:\s*google/osv-scanner-action/osv-scanner-action@v2\.7\.0\s*$", security_wf, re.MULTILINE)
+    assert "google/osv-scanner-action/osv-scanner-action@b063649de1d90608953d3544d68935524358a428 # v2.8.1" in security_wf
+    assert not re.search(r"uses:\s*google/osv-scanner-action/osv-scanner-action@v\d+\.\d+\.\d+\s*$", security_wf, re.MULTILINE)
 
 
 # ==============================================================================
