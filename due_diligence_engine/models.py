@@ -232,6 +232,7 @@ class AnalysisResult(BaseModel):
     ai_results: dict[str, AIProviderResult] = Field(default_factory=dict)  # provider名→結果
     model_usage: dict[str, dict[str, int]] = Field(default_factory=dict)
     total_cost_usd: float = 0.0
+    longinus_summary: "LonginusBridgeSummary | None" = None
     consulting_report: ConsultingReport | None = None
 
 
@@ -498,6 +499,7 @@ class ConsultingReport(BaseModel):
     implementation_matrix: "ImplementationMatrix | None" = None
     competitor_rationales: "list[CompetitorRationale]" = Field(default_factory=list)
     data_freshness: DataFreshness | None = None
+    longinus_summary: "LonginusBridgeSummary | None" = None
 
 
 # ─────────────────────────────────────────────────────────────
@@ -609,3 +611,46 @@ class CompetitorRationale(BaseModel):
     # 注: 公開情報は一般に好意的に書かれるため、実際のスコアはこれより
     # 低くなる可能性が高い。必ず PDF に注釈を付与すること。
     estimated_score: float = Field(default=0.0, ge=0, le=100)
+
+
+# ─────────────────────────────────────────────────────────────
+# LONGINUS Bridge Summary (Zero-Dependency Loosely-Coupled Integration)
+# ─────────────────────────────────────────────────────────────
+
+
+class LonginusStackScore(BaseModel):
+    """Per-stack defense summary imported from a LONGINUS Shield JSON report."""
+
+    stack: str = ""
+    label: str = ""
+    detected_files: int = 0
+    defense_score: float = Field(default=0.0, ge=0, le=100)
+    critical_count: int = 0
+    high_count: int = 0
+    medium_count: int = 0
+    low_count: int = 0
+
+
+class LonginusBridgeSummary(BaseModel):
+    """Normalized LONGINUS Shield & Craft Profile evidence attached to DDE audits."""
+
+    audit_id: str = ""
+    audited_at: str = ""
+    scanned_files: int = 0
+    overall_defense_score: float = Field(default=0.0, ge=0, le=100)
+    hygiene_score: float | None = Field(default=None, ge=0, le=100)
+    craft_archetype_id: str = ""
+    craft_archetype_label: str = ""
+    algorithmic_depth_score: float = Field(default=0.0, ge=0, le=100)
+    testability_score: float = Field(default=0.0, ge=0, le=100)
+    determinism_score: float = Field(default=0.0, ge=0, le=100)
+    security_boundary_score: float = Field(default=0.0, ge=0, le=100)
+    findings_count: int = 0
+    critical_count: int = 0
+    high_count: int = 0
+    medium_count: int = 0
+    low_count: int = 0
+    stack_scores: list[LonginusStackScore] = Field(default_factory=list)
+    verified_controls: list[str] = Field(default_factory=list)
+    destruction_certificate_id: str = ""
+    destruction_verified: bool = False

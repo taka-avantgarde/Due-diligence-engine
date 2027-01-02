@@ -14,14 +14,14 @@ permissions:
 
 jobs:
   pip-audit:
-    name: pip-audit (PyPA CVE scan)
+    name: pip-audit (PyPA CVE scan, fail-closed)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
 
@@ -31,47 +31,26 @@ jobs:
           pip install pip-audit
           pip install -e ".[byok]"
 
-      - name: Run pip-audit
-        run: pip-audit --skip-editable --desc
-
-  safety:
-    name: safety check
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.11"
-
-      - name: Install safety
-        run: |
-          python -m pip install --upgrade pip "setuptools>=84.2.1" wheel
-          pip install safety
-
-      - name: Run safety check
-        run: |
-          pip install -e . 2>/dev/null || true
-          safety check --json || true
+      - name: Run pip-audit (fail-closed)
+        run: pip-audit --skip-editable --desc --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   osv-scanner:
-    name: OSV Scanner (Google)
+    name: OSV Scanner (Google, fail-closed)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Run OSV Scanner
+      - name: Run OSV Scanner (fail-closed against uv.lock)
         uses: google/osv-scanner-action/osv-scanner-action@b063649de1d90608953d3544d68935524358a428 # v2.8.1
         with:
           scan-args: |-
+            --config=./osv-scanner.toml
             --recursive
             --skip-git
             ./
-        continue-on-error: true
 
   # 注: secret-scan は GitHub native Secret Scanning + Push Protection に移行
   # （public リポは無料・200+ プロバイダーのトークンパターンをカバー）
   # 旧 gitleaks-action は組織アカウントで有料ライセンス必須化されたため撤去
+  # 旧 safety ジョブ（|| true の Fail-Open）は Fail-Closed な pip-audit + osv-scanner (uv.lock) へ統合撤去

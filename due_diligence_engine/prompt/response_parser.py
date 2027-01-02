@@ -29,6 +29,7 @@ from due_diligence_engine.models import (
     ImplementationMatrix,
     ImplementationStatus,
     InvestmentThesis,
+    LonginusBridgeSummary,
     MarketChart,
     MarketPosition,
     MatrixItem,
@@ -398,6 +399,13 @@ def _build_report(data: dict[str, Any]) -> ConsultingReport:
     atlas_four_axis = _parse_atlas_four_axis(data.get("atlas_four_axis"))
     implementation_matrix = _parse_implementation_matrix(data.get("implementation_matrix"))
     competitor_rationales = _parse_competitor_rationales(data.get("competitor_rationales"))
+    longinus_summary: LonginusBridgeSummary | None = None
+    raw_longinus = data.get("longinus_summary")
+    if isinstance(raw_longinus, dict):
+        try:
+            longinus_summary = LonginusBridgeSummary.model_validate(raw_longinus)
+        except Exception:  # noqa: BLE001 — tolerate partial legacy fields
+            longinus_summary = None
 
     overall_score = _clamp(data.get("overall_score", 0), 0, 100)
     computed_avg = sum(d.score for d in dimension_scores.values()) / 5.0
@@ -431,6 +439,7 @@ def _build_report(data: dict[str, Any]) -> ConsultingReport:
         implementation_matrix=implementation_matrix,
         competitor_rationales=competitor_rationales,
         data_freshness=_parse_data_freshness(data.get("data_freshness")),
+        longinus_summary=longinus_summary,
     )
 
 
@@ -768,6 +777,21 @@ def build_deterministic_consulting_report(
     sec_crit = sum(1 for f in sorted_flags if getattr(f.severity, "value", str(f.severity)).lower() == "critical")
     sec_high = sum(1 for f in sorted_flags if getattr(f.severity, "value", str(f.severity)).lower() == "high")
     sec_score = round(_clamp((arch_score * 0.6 + cons_score * 0.4) - sec_crit * 22.0 - sec_high * 8.0, 20.0, 98.0), 1)
+    ls = getattr(result, "longinus_summary", None)
+    sec_extra = ""
+    if ls is not None:
+        sec_score = round(
+            _clamp(
+                sec_score * 0.55 + float(ls.overall_defense_score) * 0.45
+                - ls.critical_count * 15.0 - ls.high_count * 6.0,
+                20.0,
+                99.0,
+            ),
+            1,
+        )
+        sec_extra = (
+            f" · LONGINUS Shield {ls.overall_defense_score:.0f}/100 ({ls.craft_archetype_id or 'VERIFIED'})"
+        )
     atlas_overall = round(
         perf_score * 0.20 + stab_score * 0.20 + light_score * 0.05 + sec_score * 0.55,
         1,
@@ -828,9 +852,9 @@ def build_deterministic_consulting_report(
                 "score": sec_score,
                 "level": _level_from(sec_score),
                 "rationale": (
-                    f"Critical flags: {sec_crit}, High flags: {sec_high}, Claim consistency: {cons_score:.0f}%."
+                    f"Critical flags: {sec_crit}, High flags: {sec_high}, Claim consistency: {cons_score:.0f}%{sec_extra}."
                     if not is_ja
-                    else f"Critical: {sec_crit}件 / High: {sec_high}件 / 主張整合性: {cons_score:.0f}%。"
+                    else f"Critical: {sec_crit}件 / High: {sec_high}件 / 主張整合性: {cons_score:.0f}%{sec_extra}。"
                 ),
                 "sub_items": [
                     {
@@ -1113,5 +1137,15 @@ def build_deterministic_consulting_report(
     }
     if site_verification_payload is not None:
         payload["site_verification"] = site_verification_payload
+    if ls is not None:
+        payload["longinus_summary"] = ls.model_dump(mode="json")
+        glossary.append({
+            "term": "LONGINUS Shield",
+            "definition": (
+                "4-Stack 静的セキュリティ監査・Craft 診断・ECDSA P-256 破棄証明の疎結合 JSON 連携証拠。"
+                if is_ja
+                else "Loosely-coupled 4-Stack SAST, Craft Profile, and ECDSA P-256 attestation JSON evidence."
+            ),
+        })
 
     return parse_consulting_dict(payload)

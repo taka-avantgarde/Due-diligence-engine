@@ -996,6 +996,329 @@ _PDF_I18N.update(_PDF_I18N_PACKS)
 _PDF_GRADE_REC.update(_GRADE_REC_PACKS)
 _DIM_NAME_MAPS.update(_DIM_NAME_PACKS)
 
+_LONGINUS_PDF_LABELS: dict[str, dict[str, str]] = {
+    "en": {
+        "title": "LONGINUS 4-Stack Shield & Craft Evidence",
+        "subtitle": "Zero-dependency loosely-coupled JSON attestation fused into Atlas DDE",
+        "defense_score": "Overall Defense Score",
+        "craft_archetype": "Craft Archetype",
+        "findings_summary": "Findings (C/H/M/L)",
+        "destruction_cert": "ECDSA P-256 Purge Cert",
+        "axis_algo": "Algorithmic & Crypto Depth",
+        "axis_test": "Testability & DI Decoupling",
+        "axis_det": "Determinism & Bounds",
+        "axis_sec": "Security Boundary Isolation",
+        "stack_col": "Stack",
+        "files_col": "Files",
+        "score_col": "Score",
+        "findings_col": "Findings",
+    },
+    "ja": {
+        "title": "LONGINUS 4-Stack 防御・Craft 証拠連携",
+        "subtitle": "ゼロ依存の疎結合 JSON 連携により Atlas DDE へ統合された静的監査証跡",
+        "defense_score": "総合防御スコア",
+        "craft_archetype": "Craft アーキタイプ",
+        "findings_summary": "検出件数 (C/H/M/L)",
+        "destruction_cert": "ECDSA P-256 破棄証明",
+        "axis_algo": "アルゴリズム・暗号深度",
+        "axis_test": "テスト容易性・DI 分離",
+        "axis_det": "決定論性・資源境界",
+        "axis_sec": "セキュリティ境界隔離",
+        "stack_col": "スタック",
+        "files_col": "件数",
+        "score_col": "スコア",
+        "findings_col": "検出内訳",
+    },
+    "es": {
+        "title": "Evidencia LONGINUS Shield 4-Stack y Craft",
+        "subtitle": "Atestación JSON desacoplada sin dependencias integrada en Atlas DDE",
+        "defense_score": "Puntuación Global de Defensa",
+        "craft_archetype": "Arquetipo Craft",
+        "findings_summary": "Hallazgos (C/H/M/L)",
+        "destruction_cert": "Cert. Purga ECDSA P-256",
+        "axis_algo": "Profundidad Algorítmica y Cripto",
+        "axis_test": "Testabilidad y DI",
+        "axis_det": "Determinismo y Límites",
+        "axis_sec": "Aislamiento de Fronteras",
+        "stack_col": "Stack",
+        "files_col": "Archivos",
+        "score_col": "Puntaje",
+        "findings_col": "Hallazgos",
+    },
+    "fr": {
+        "title": "Preuves LONGINUS Shield 4-Stack et Craft",
+        "subtitle": "Attestation JSON découplée sans dépendance intégrée à Atlas DDE",
+        "defense_score": "Score Global de Défense",
+        "craft_archetype": "Archétype Craft",
+        "findings_summary": "Constats (C/H/M/L)",
+        "destruction_cert": "Cert. Purge ECDSA P-256",
+        "axis_algo": "Profondeur Algo et Crypto",
+        "axis_test": "Testabilité et DI",
+        "axis_det": "Déterminisme et Limites",
+        "axis_sec": "Isolation des Frontières",
+        "stack_col": "Stack",
+        "files_col": "Fichiers",
+        "score_col": "Score",
+        "findings_col": "Constats",
+    },
+    "de": {
+        "title": "LONGINUS 4-Stack Shield & Craft Nachweis",
+        "subtitle": "Abhängigkeitsfreie JSON-Integration in Atlas DDE",
+        "defense_score": "Gesamt-Abwehrwert",
+        "craft_archetype": "Craft-Archetyp",
+        "findings_summary": "Befunde (C/H/M/L)",
+        "destruction_cert": "ECDSA P-256 Löschnachweis",
+        "axis_algo": "Algorithmus- & Kryptotiefe",
+        "axis_test": "Testbarkeit & DI",
+        "axis_det": "Determinismus & Grenzen",
+        "axis_sec": "Sicherheitsgrenzisolation",
+        "stack_col": "Stack",
+        "files_col": "Dateien",
+        "score_col": "Punkte",
+        "findings_col": "Befunde",
+    },
+    "pt": {
+        "title": "Evidência LONGINUS Shield 4-Stack e Craft",
+        "subtitle": "Atestação JSON desacoplada sem dependências integrada ao Atlas DDE",
+        "defense_score": "Pontuação Geral de Defesa",
+        "craft_archetype": "Arquétipo Craft",
+        "findings_summary": "Achados (C/H/M/L)",
+        "destruction_cert": "Cert. Purga ECDSA P-256",
+        "axis_algo": "Profundidade Algo e Cripto",
+        "axis_test": "Testabilidade e DI",
+        "axis_det": "Determinismo e Limites",
+        "axis_sec": "Isolamento de Fronteiras",
+        "stack_col": "Stack",
+        "files_col": "Arquivos",
+        "score_col": "Nota",
+        "findings_col": "Achados",
+    },
+    "nl": {
+        "title": "LONGINUS 4-Stack Shield & Craft Bewijs",
+        "subtitle": "Losgekoppelde JSON-attestatie zonder afhankelijkheden in Atlas DDE",
+        "defense_score": "Algemene Verdedigingsscore",
+        "craft_archetype": "Craft-Archetype",
+        "findings_summary": "Bevindingen (C/H/M/L)",
+        "destruction_cert": "ECDSA P-256 Wiscertificaat",
+        "axis_algo": "Algoritme- & Cryptodiepte",
+        "axis_test": "Testbaarheid & DI",
+        "axis_det": "Determinisme & Grenzen",
+        "axis_sec": "Beveiligingsgrensisolatie",
+        "stack_col": "Stack",
+        "files_col": "Bestanden",
+        "score_col": "Score",
+        "findings_col": "Bevindingen",
+    },
+    "it": {
+        "title": "Evidenza LONGINUS Shield 4-Stack e Craft",
+        "subtitle": "Attestazione JSON disaccoppiata senza dipendenze integrata in Atlas DDE",
+        "defense_score": "Punteggio Globale di Difesa",
+        "craft_archetype": "Archetipo Craft",
+        "findings_summary": "Rilievi (C/H/M/L)",
+        "destruction_cert": "Cert. Purga ECDSA P-256",
+        "axis_algo": "Profondità Algo e Crypto",
+        "axis_test": "Testabilità e DI",
+        "axis_det": "Determinismo e Limiti",
+        "axis_sec": "Isolamento dei Confini",
+        "stack_col": "Stack",
+        "files_col": "File",
+        "score_col": "Punti",
+        "findings_col": "Rilievi",
+    },
+    "id": {
+        "title": "Bukti LONGINUS Shield 4-Stack & Craft",
+        "subtitle": "Atestasi JSON terlepas tanpa dependensi yang terintegrasi ke Atlas DDE",
+        "defense_score": "Skor Pertahanan Keseluruhan",
+        "craft_archetype": "Arketipe Craft",
+        "findings_summary": "Temuan (C/H/M/L)",
+        "destruction_cert": "Sertifikat Hapus ECDSA P-256",
+        "axis_algo": "Kedalaman Algoritma & Kripto",
+        "axis_test": "Kemudahan Uji & DI",
+        "axis_det": "Determinisme & Batas",
+        "axis_sec": "Isolasi Batas Keamanan",
+        "stack_col": "Stack",
+        "files_col": "Berkas",
+        "score_col": "Skor",
+        "findings_col": "Temuan",
+    },
+    "zh": {
+        "title": "LONGINUS 四栈防御与 Craft 证据",
+        "subtitle": "零依赖松耦合 JSON 证明已融合至 Atlas DDE",
+        "defense_score": "综合防御评分",
+        "craft_archetype": "Craft 架构原型",
+        "findings_summary": "发现问题 (C/H/M/L)",
+        "destruction_cert": "ECDSA P-256 销毁证书",
+        "axis_algo": "算法与密码学深度",
+        "axis_test": "可测试性与 DI 解耦",
+        "axis_det": "确定性与资源边界",
+        "axis_sec": "安全边界隔离",
+        "stack_col": "技术栈",
+        "files_col": "文件数",
+        "score_col": "评分",
+        "findings_col": "问题明细",
+    },
+    "zh-tw": {
+        "title": "LONGINUS 四棧防禦與 Craft 證據",
+        "subtitle": "零依賴鬆耦合 JSON 證明已融合至 Atlas DDE",
+        "defense_score": "綜合防禦評分",
+        "craft_archetype": "Craft 架構原型",
+        "findings_summary": "發現問題 (C/H/M/L)",
+        "destruction_cert": "ECDSA P-256 銷毀證書",
+        "axis_algo": "演算法與密碼學深度",
+        "axis_test": "可測試性與 DI 解耦",
+        "axis_det": "確定性與資源邊界",
+        "axis_sec": "安全邊界隔離",
+        "stack_col": "技術棧",
+        "files_col": "檔案數",
+        "score_col": "評分",
+        "findings_col": "問題明細",
+    },
+    "ko": {
+        "title": "LONGINUS 4-Stack 방어 및 Craft 증거",
+        "subtitle": "무의존성 느슨한 결합 JSON 증명이 Atlas DDE에 통합됨",
+        "defense_score": "종합 방어 점수",
+        "craft_archetype": "Craft 아키타입",
+        "findings_summary": "탐지 항목 (C/H/M/L)",
+        "destruction_cert": "ECDSA P-256 파기 증명",
+        "axis_algo": "알고리즘 및 암호 깊이",
+        "axis_test": "테스트 용이성 및 DI",
+        "axis_det": "결정론 및 자원 한계",
+        "axis_sec": "보안 경계 격리",
+        "stack_col": "스택",
+        "files_col": "파일",
+        "score_col": "점수",
+        "findings_col": "탐지 내역",
+    },
+    "vi": {
+        "title": "Bằng chứng LONGINUS Shield 4-Stack & Craft",
+        "subtitle": "Chứng thực JSON tách rời không phụ thuộc tích hợp vào Atlas DDE",
+        "defense_score": "Điểm Phòng thủ Tổng thể",
+        "craft_archetype": "Hình mẫu Craft",
+        "findings_summary": "Phát hiện (C/H/M/L)",
+        "destruction_cert": "Chứng chỉ Xóa ECDSA P-256",
+        "axis_algo": "Chiều sâu Thuật toán & Mã hóa",
+        "axis_test": "Khả năng Kiểm thử & DI",
+        "axis_det": "Tính Tất định & Giới hạn",
+        "axis_sec": "Cô lập Ranh giới Bảo mật",
+        "stack_col": "Stack",
+        "files_col": "Tệp",
+        "score_col": "Điểm",
+        "findings_col": "Phát hiện",
+    },
+    "th": {
+        "title": "หลักฐาน LONGINUS Shield 4-Stack และ Craft",
+        "subtitle": "การรับรอง JSON แบบแยกส่วนไร้การพึ่งพาที่ผสานเข้ากับ Atlas DDE",
+        "defense_score": "คะแนนการป้องกันรวม",
+        "craft_archetype": "รูปแบบ Craft",
+        "findings_summary": "รายการที่พบ (C/H/M/L)",
+        "destruction_cert": "ใบรับรองการทำลาย ECDSA P-256",
+        "axis_algo": "ความลึกด้านอัลกอริทึมและรหัสลับ",
+        "axis_test": "ความสามารถในการทดสอบและ DI",
+        "axis_det": "ความแน่นอนและขอบเขต",
+        "axis_sec": "การแยกขอบเขตความปลอดภัย",
+        "stack_col": "สแต็ก",
+        "files_col": "ไฟล์",
+        "score_col": "คะแนน",
+        "findings_col": "รายการ",
+    },
+    "ar": {
+        "title": "أدلة درع LONGINUS للطبقات الأربع و Craft",
+        "subtitle": "شهادة JSON مستقلة دون تبعيات مدمجة في Atlas DDE",
+        "defense_score": "درجة الدفاع الإجمالية",
+        "craft_archetype": "نمط Craft",
+        "findings_summary": "النتائج (C/H/M/L)",
+        "destruction_cert": "شهادة المحو ECDSA P-256",
+        "axis_algo": "عمق الخوارزميات والتشفير",
+        "axis_test": "قابلية الاختبار و DI",
+        "axis_det": "الحتمية وحدود الموارد",
+        "axis_sec": "عزل الحدود الأمنية",
+        "stack_col": "التقنية",
+        "files_col": "الملفات",
+        "score_col": "الدرجة",
+        "findings_col": "النتائج",
+    },
+    "hi": {
+        "title": "LONGINUS 4-Stack शील्ड और Craft साक्ष्य",
+        "subtitle": "Atlas DDE में एकीकृत शून्य-निर्भरता JSON प्रमाणन",
+        "defense_score": "कुल सुरक्षा स्कोर",
+        "craft_archetype": "Craft आर्केटाइप",
+        "findings_summary": "निष्कर्ष (C/H/M/L)",
+        "destruction_cert": "ECDSA P-256 विलोपन प्रमाण",
+        "axis_algo": "एल्गोरिथ्म और क्रिप्टो गहराई",
+        "axis_test": "परीक्षण योग्यता और DI",
+        "axis_det": "निर्धारणीयता और सीमाएँ",
+        "axis_sec": "सुरक्षा सीमा अलगाव",
+        "stack_col": "स्टैक",
+        "files_col": "फ़ाइलें",
+        "score_col": "स्कोर",
+        "findings_col": "निष्कर्ष",
+    },
+    "tr": {
+        "title": "LONGINUS 4-Stack Kalkan ve Craft Kanıtı",
+        "subtitle": "Atlas DDE ile birleştirilmiş bağımlılıksız JSON doğrulaması",
+        "defense_score": "Genel Savunma Puanı",
+        "craft_archetype": "Craft Arketipi",
+        "findings_summary": "Bulgular (C/H/M/L)",
+        "destruction_cert": "ECDSA P-256 İmha Sertifikası",
+        "axis_algo": "Algoritma ve Kripto Derinliği",
+        "axis_test": "Test Edilebilirlik ve DI",
+        "axis_det": "Belirlenimcilik ve Sınırlar",
+        "axis_sec": "Güvenlik Sınırı İzolasyonu",
+        "stack_col": "Yığın",
+        "files_col": "Dosya",
+        "score_col": "Puan",
+        "findings_col": "Bulgular",
+    },
+    "pl": {
+        "title": "Dowody LONGINUS Shield 4-Stack i Craft",
+        "subtitle": "Niezależna atestacja JSON bez zależności zintegrowana z Atlas DDE",
+        "defense_score": "Ogólny Wynik Obrony",
+        "craft_archetype": "Archetyp Craft",
+        "findings_summary": "Ustalenia (C/H/M/L)",
+        "destruction_cert": "Certyfikat Usunięcia ECDSA P-256",
+        "axis_algo": "Głębia Algorytmów i Krypto",
+        "axis_test": "Testowalność i DI",
+        "axis_det": "Determinizm i Limity",
+        "axis_sec": "Izolacja Granic Bezpieczeństwa",
+        "stack_col": "Stos",
+        "files_col": "Pliki",
+        "score_col": "Wynik",
+        "findings_col": "Ustalenia",
+    },
+    "ru": {
+        "title": "Доказательства LONGINUS 4-Stack Shield и Craft",
+        "subtitle": "Слабосвязанная JSON-аттестация без зависимостей в Atlas DDE",
+        "defense_score": "Общая оценка защиты",
+        "craft_archetype": "Архетип Craft",
+        "findings_summary": "Находки (C/H/M/L)",
+        "destruction_cert": "Сертификат удаления ECDSA P-256",
+        "axis_algo": "Глубина алгоритмов и крипто",
+        "axis_test": "Тестируемость и DI",
+        "axis_det": "Детерминизм и лимиты",
+        "axis_sec": "Изоляция границ безопасности",
+        "stack_col": "Стек",
+        "files_col": "Файлы",
+        "score_col": "Балл",
+        "findings_col": "Находки",
+    },
+    "sv": {
+        "title": "LONGINUS 4-Stack Shield & Craft Bevis",
+        "subtitle": "Beroendefri JSON-attestering integrerad i Atlas DDE",
+        "defense_score": "Total Försvarspoäng",
+        "craft_archetype": "Craft-Arketyp",
+        "findings_summary": "Fynd (C/H/M/L)",
+        "destruction_cert": "ECDSA P-256 Raderingsintyg",
+        "axis_algo": "Algoritm- & Kryptodjup",
+        "axis_test": "Testbarhet & DI",
+        "axis_det": "Determinism & Gränser",
+        "axis_sec": "Säkerhetsgränsisolering",
+        "stack_col": "Stack",
+        "files_col": "Filer",
+        "score_col": "Poäng",
+        "findings_col": "Fynd",
+    },
+}
+
 # Canonical dimension key → English name. Single source of truth shared by the
 # score dashboard bar chart and the visual-summary radar chart.
 _DIM_NAME_MAP = {
@@ -1379,6 +1702,11 @@ class PDFReportGenerator:
                     story.append(PageBreak())
                     story.extend(self._build_atlas_security_breakdown_page(cr, security_axis))
 
+            # LONGINUS 4-Stack Shield & Craft Evidence Bridge (v1.0.2+)
+            if cr.longinus_summary is not None:
+                story.append(PageBreak())
+                story.extend(self._build_longinus_bridge_page(cr.longinus_summary))
+
             # Competitor Selection Rationales (v0.3.1)
             if cr.competitor_rationales:
                 story.append(PageBreak())
@@ -1405,6 +1733,15 @@ class PDFReportGenerator:
             if result.score and result.score.red_flags:
                 story.append(PageBreak())
                 story.extend(self._build_red_flags_section(result))
+
+            # LONGINUS 4-Stack Shield & Craft Evidence Bridge (standard mode)
+            if result.longinus_summary is not None:
+                ls_std = result.longinus_summary
+                if self._lang == "ar":
+                    ls_std = copy.deepcopy(ls_std)
+                    _deep_reshape_inplace(ls_std)
+                story.append(PageBreak())
+                story.extend(self._build_longinus_bridge_page(ls_std))
 
         # Heuristic sections — only when NOT in consulting-only mode
         # (consulting PDF gets its data from AI evaluation, not heuristics)
@@ -4499,6 +4836,130 @@ class PDFReportGenerator:
         summary = afa.summary_ja if self._lang == "ja" and afa.summary_ja else afa.summary
         if summary:
             elements.append(Paragraph(self._esc_text(summary), s["body"]))
+
+        return elements
+
+    def _build_longinus_bridge_page(self, ls) -> list:
+        """Render the loosely-coupled LONGINUS Shield & Craft Profile evidence page."""
+        from reportlab.platypus import Table as RLTable, TableStyle as RLTableStyle
+
+        labels = _LONGINUS_PDF_LABELS.get(self._lang, _LONGINUS_PDF_LABELS["en"])
+        if self._lang == "ar":
+            labels = {k: _reshape_ar(v) for k, v in labels.items()}
+
+        s = self._styles
+        elements: list = []
+        elements.append(Paragraph(self._esc_text(labels["title"]), s["heading1"]))
+        elements.append(HRFlowable(width="100%", thickness=1, color=COLOR_BORDER, spaceAfter=4 * mm))
+        elements.append(Paragraph(self._esc_text(labels["subtitle"]), s["body_dim"]))
+        elements.append(Spacer(1, 5 * mm))
+
+        score_color = (
+            COLOR_GREEN if ls.overall_defense_score >= 90
+            else (COLOR_ACCENT if ls.overall_defense_score >= 75 else (COLOR_YELLOW if ls.overall_defense_score >= 60 else COLOR_RED))
+        )
+        hero_style = ParagraphStyle(
+            "LonginusHero", fontName="Helvetica-Bold", fontSize=36,
+            leading=42, alignment=TA_CENTER, textColor=score_color,
+        )
+        elements.append(Paragraph(
+            f'{ls.overall_defense_score:.0f}<font color="{COLOR_TEXT_DIM.hexval()}" size="15"> / 100</font>',
+            hero_style,
+        ))
+        elements.append(Spacer(1, 4 * mm))
+
+        findings_str = (
+            f"{ls.findings_count} (C:{ls.critical_count} / H:{ls.high_count} / M:{ls.medium_count} / L:{ls.low_count})"
+        )
+        cert_str = (
+            f"{ls.destruction_certificate_id[:24]} ({'VERIFIED' if ls.destruction_verified else 'UNVERIFIED'})"
+            if ls.destruction_certificate_id else "N/A"
+        )
+        archetype_str = ls.craft_archetype_label or ls.craft_archetype_id or "N/A"
+        meta_rows = [
+            [Paragraph(f"<b>{self._esc_text(labels['defense_score'])}</b>", s["body_small"]),
+             Paragraph(f"{ls.overall_defense_score:.1f} / 100" + (f"  |  Hygiene: {ls.hygiene_score:.0f}/100" if ls.hygiene_score is not None else ""), s["body_small"])],
+            [Paragraph(f"<b>{self._esc_text(labels['craft_archetype'])}</b>", s["body_small"]),
+             Paragraph(self._esc_text(archetype_str), s["body_small"])],
+            [Paragraph(f"<b>{self._esc_text(labels['findings_summary'])}</b>", s["body_small"]),
+             Paragraph(self._esc_text(findings_str), s["body_small"])],
+            [Paragraph(f"<b>{self._esc_text(labels['destruction_cert'])}</b>", s["body_small"]),
+             Paragraph(self._esc_text(cert_str), s["body_small"])],
+        ]
+        meta_tbl = RLTable(meta_rows, colWidths=[52 * mm, 113 * mm])
+        meta_tbl.setStyle(RLTableStyle([
+            ("BACKGROUND", (0, 0), (0, -1), COLOR_SLATE_BG),
+            ("GRID", (0, 0), (-1, -1), 0.5, COLOR_BORDER),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ]))
+        elements.append(meta_tbl)
+        elements.append(Spacer(1, 6 * mm))
+
+        bar_max_w = 72 * mm
+        def _craft_bar(val: float) -> Drawing:
+            d = Drawing(bar_max_w, 14)
+            d.add(Rect(0, 0, bar_max_w, 14, rx=7, ry=7, fillColor=colors.HexColor("#e2e8f0"), strokeWidth=0))
+            bw = max(2, (max(0.0, min(100.0, val)) / 100.0) * bar_max_w)
+            fill_c = COLOR_GREEN if val >= 90 else (COLOR_ACCENT if val >= 75 else (COLOR_YELLOW if val >= 60 else COLOR_RED))
+            d.add(Rect(0, 0, bw, 14, rx=min(7, bw / 2), ry=min(7, bw / 2), fillColor=fill_c, strokeWidth=0))
+            return d
+
+        axis_rows = [
+            [Paragraph(f"<b>{self._esc_text(labels[k])}</b>", s["body_small"]),
+             _craft_bar(val),
+             Paragraph(f"<b>{val:.0f}/100</b>", ParagraphStyle("LCScore", fontName="Helvetica-Bold", fontSize=8.5, leading=11, alignment=TA_RIGHT, textColor=COLOR_TEXT))]
+            for k, val in (
+                ("axis_algo", ls.algorithmic_depth_score),
+                ("axis_test", ls.testability_score),
+                ("axis_det", ls.determinism_score),
+                ("axis_sec", ls.security_boundary_score),
+            )
+        ]
+        axis_tbl = RLTable(axis_rows, colWidths=[68 * mm, 74 * mm, 23 * mm])
+        axis_tbl.setStyle(RLTableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 3),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ]))
+        elements.append(axis_tbl)
+        elements.append(Spacer(1, 6 * mm))
+
+        if ls.stack_scores:
+            stack_rows = [[
+                Paragraph(f"<b>{self._esc_text(labels['stack_col'])}</b>", s["body_small"]),
+                Paragraph(f"<b>{self._esc_text(labels['files_col'])}</b>", s["body_small"]),
+                Paragraph(f"<b>{self._esc_text(labels['score_col'])}</b>", s["body_small"]),
+                Paragraph(f"<b>{self._esc_text(labels['findings_col'])}</b>", s["body_small"]),
+            ]]
+            for st in ls.stack_scores:
+                stack_rows.append([
+                    Paragraph(self._esc_text(st.label or st.stack), s["body_small"]),
+                    Paragraph(str(st.detected_files), s["body_small"]),
+                    Paragraph(f"{st.defense_score:.0f}/100", s["body_small"]),
+                    Paragraph(f"C:{st.critical_count} / H:{st.high_count} / M:{st.medium_count} / L:{st.low_count}", s["body_small"]),
+                ])
+            st_tbl = RLTable(stack_rows, colWidths=[72 * mm, 20 * mm, 26 * mm, 47 * mm])
+            st_tbl.setStyle(RLTableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), COLOR_ACCENT_LIGHT),
+                ("GRID", (0, 0), (-1, -1), 0.5, COLOR_BORDER),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]))
+            elements.append(st_tbl)
+
+        if ls.verified_controls:
+            elements.append(Spacer(1, 5 * mm))
+            ctrl_line = "  |  ".join(ls.verified_controls[:8])
+            elements.append(Paragraph(f"Verified Controls: {self._esc_text(ctrl_line)}", s["caption"]))
 
         return elements
 

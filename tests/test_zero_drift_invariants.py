@@ -2440,4 +2440,89 @@ def test_omnidirectional_cia_mossad_mi6_8200_gauntlet_invariants(tmp_path, monke
     s_loader.destroy()
 
 
+def test_apex_p1_p5_supply_chain_lockfile_action_sha_and_ast_zero_pil() -> None:
+    """Guarantee uv.lock, 100% 40-char SHA-pinned external Actions, bounded OSV suppression, AST zero-PIL, SECURITY.md sync, and 20-lang LONGINUS labels."""
+    import ast
+    import datetime
+    import tomllib
+
+    from due_diligence_engine.report.pdf_generator import _LONGINUS_PDF_LABELS
+
+    # P1: Deterministic uv.lock present + AST zero-import proof for PIL/ImageMath (GHSA-rr9w-vmjp-9cg9)
+    uv_lock = _ROOT / "uv.lock"
+    assert uv_lock.is_file(), "Deterministic uv.lock must exist at repo root"
+    lock_doc = tomllib.loads(uv_lock.read_text(encoding="utf-8"))
+    locked_pkgs = lock_doc.get("package", [])
+    assert len(locked_pkgs) >= 45, f"Expected >=45 locked packages in uv.lock, got {len(locked_pkgs)}"
+
+    pil_hits: list[str] = []
+    for py_file in sorted(_PKG.rglob("*.py")):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    top = alias.name.split(".")[0]
+                    if top in {"PIL", "ImageMath"}:
+                        pil_hits.append(f"{py_file.relative_to(_ROOT)}:{node.lineno} import {alias.name}")
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                top = node.module.split(".")[0]
+                if top in {"PIL", "ImageMath"}:
+                    pil_hits.append(f"{py_file.relative_to(_ROOT)}:{node.lineno} from {node.module}")
+    assert not pil_hits, f"Unexpected PIL/ImageMath imports found (GHSA-rr9w-vmjp-9cg9 reachability): {pil_hits}"
+
+    # P2: 100% of external `uses:` targets in action.yml AND .github/workflows/*.yml must be 40-char hex SHAs
+    sha_pin_re = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}$")
+    yaml_targets = [_ROOT / "action.yml", *sorted((_ROOT / ".github" / "workflows").glob("*.yml"))]
+    total_pinned = 0
+    unpinned: list[str] = []
+    for yml_path in yaml_targets:
+        for lineno, line in enumerate(yml_path.read_text(encoding="utf-8").splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            m = re.match(r"^(?:-\s*)?uses:\s*['\"]?([^'\"\s#]+)['\"]?", stripped)
+            if not m:
+                continue
+            ref = m.group(1)
+            if ref.startswith("./"):
+                continue
+            if sha_pin_re.fullmatch(ref):
+                total_pinned += 1
+            else:
+                unpinned.append(f"{yml_path.relative_to(_ROOT)}:{lineno} -> {ref}")
+    assert not unpinned, f"Found unpinned external GitHub Actions references: {unpinned}"
+    assert total_pinned >= 15, f"Expected >=15 SHA-pinned external Actions, got {total_pinned}"
+
+    # P3: osv-scanner.toml bounded expiry + fail-closed security-audit.yml (no safety || true / continue-on-error)
+    osv_cfg_path = _ROOT / "osv-scanner.toml"
+    assert osv_cfg_path.is_file()
+    osv_cfg = tomllib.loads(osv_cfg_path.read_text(encoding="utf-8"))
+    ignored = osv_cfg.get("IgnoredVulns", [])
+    assert len(ignored) == 1 and ignored[0]["id"] == "GHSA-rr9w-vmjp-9cg9"
+    expiry = ignored[0]["ignoreUntil"]
+    if isinstance(expiry, str):
+        expiry_date = datetime.date.fromisoformat(expiry)
+    else:
+        expiry_date = expiry
+    assert expiry_date >= datetime.date(2027, 1, 1) and expiry_date <= datetime.date(2027, 6, 30)
+
+    sec_wf = (_ROOT / ".github" / "workflows" / "security-audit.yml").read_text(encoding="utf-8")
+    assert "continue-on-error: true" not in sec_wf
+    assert "safety check" not in sec_wf
+    assert "--config=./osv-scanner.toml" in sec_wf
+
+    # P4: SECURITY.md matches v1.0.2 cryptographic & zero-retention architecture
+    sec_md = (_ROOT / "SECURITY.md").read_text(encoding="utf-8")
+    assert "does not handle encrypted data" not in sec_md
+    for token in ("Fernet", "DoD 5220.22-M", "ECDSA P-256", "RFC 6598", "store=False", "uv.lock"):
+        assert token in sec_md, f"SECURITY.md missing v1.0.2 security token: {token}"
+
+    # P5: 20-language parity for _LONGINUS_PDF_LABELS
+    assert set(_LONGINUS_PDF_LABELS.keys()) == set(ALL_REPORT_LANGS)
+    en_keys = set(_LONGINUS_PDF_LABELS["en"].keys())
+    for lang, mapping in _LONGINUS_PDF_LABELS.items():
+        assert set(mapping.keys()) == en_keys, f"_LONGINUS_PDF_LABELS key mismatch for {lang}"
+
+
+
 

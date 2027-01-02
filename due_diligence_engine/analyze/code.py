@@ -928,6 +928,42 @@ class CodeAnalyzer:
                                     "purl": f"pkg:pypi/{pkg_n.lower()}@{pkg_v}",
                                     "manifest": entry["path"],
                                 })
+        # Enrich CycloneDX 1.6 SBOM with exact transitive versions from uv.lock
+        # without inflating direct `dep_count` scoring heuristics.
+        locked_components: list[dict[str, str]] = []
+        seen_locked: set[tuple[str, str]] = set()
+        for entry in self._loader.manifest:
+            if Path(entry["path"]).name.lower() != "uv.lock":
+                continue
+            try:
+                lock_text = self._loader.read_file(entry["path"])
+                lock_data = tomllib.loads(lock_text)
+            except (FileNotFoundError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+                continue
+            for pkg in lock_data.get("package", []) or []:
+                if not isinstance(pkg, dict):
+                    continue
+                src = pkg.get("source")
+                if isinstance(src, dict) and ("editable" in src or "virtual" in src):
+                    continue
+                pkg_n = str(pkg.get("name") or "").strip()
+                pkg_v = str(pkg.get("version") or "").strip()
+                if not pkg_n or not pkg_v:
+                    continue
+                key = (pkg_n.lower(), pkg_v)
+                if key in seen_locked:
+                    continue
+                seen_locked.add(key)
+                locked_components.append({
+                    "type": "library",
+                    "name": pkg_n,
+                    "version": pkg_v,
+                    "purl": f"pkg:pypi/{pkg_n.lower()}@{pkg_v}",
+                    "manifest": entry["path"],
+                })
+        if locked_components:
+            non_pypi = [c for c in sbom_components if not c.get("purl", "").startswith("pkg:pypi/")]
+            sbom_components = non_pypi + locked_components
         if result is not None:
             result.complexity_metrics["sbom_components"] = sbom_components
         return dep_count

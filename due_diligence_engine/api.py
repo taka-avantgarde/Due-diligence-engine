@@ -150,11 +150,15 @@ def _session_operation(func):
 def prepare_audit(
     target: str | Path, *, name: str | None = None, lang: str = "en",
     stage: str = "unknown", skip_git: bool = False,
+    longinus_json: str | Path | dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Prepare an audit with bounded, serialized session admission."""
     with _PREPARE_LOCK:
         _evict_sessions(reserve=1)
-        return _prepare_audit(target, name=name, lang=lang, stage=stage, skip_git=skip_git)
+        return _prepare_audit(
+            target, name=name, lang=lang, stage=stage, skip_git=skip_git,
+            longinus_json=longinus_json,
+        )
 
 
 def _prepare_audit(
@@ -164,6 +168,7 @@ def _prepare_audit(
     lang: str = "en",
     stage: str = "unknown",
     skip_git: bool = False,
+    longinus_json: str | Path | dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Ingest a project, run local heuristic analysis, and create an audit session.
 
@@ -211,6 +216,9 @@ def _prepare_audit(
             skip_git=skip_git,
             skip_ai=True,
         )
+        if longinus_json is not None:
+            from due_diligence_engine.analyze.longinus_bridge import apply_longinus_evidence
+            apply_longinus_evidence(analysis_result, longinus_json)
 
         sorted_manifest = sorted(loader.manifest, key=lambda e: e["path"])
         canonical_manifest = [
@@ -269,6 +277,9 @@ def _prepare_audit(
                 f"Provisional score: {prov_score:.1f} ({prov_grade})."
             ),
         }
+        if analysis_result.longinus_summary is not None:
+            response["longinus_defense_score"] = analysis_result.longinus_summary.overall_defense_score
+            response["longinus_craft_archetype"] = analysis_result.longinus_summary.craft_archetype_id
 
         with _SESSION_LOCK:
             _ACTIVE_SESSIONS[audit_id] = session
@@ -500,6 +511,8 @@ def validate_report(
         }
 
     cr = parse_consulting_dict(payload)
+    if cr.longinus_summary is None and session.analysis_result.longinus_summary is not None:
+        cr.longinus_summary = copy.deepcopy(session.analysis_result.longinus_summary)
     report_sha256 = hashlib.sha256(json.dumps(
         payload, sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")).hexdigest()

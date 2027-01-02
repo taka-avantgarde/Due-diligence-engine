@@ -45,6 +45,8 @@ def cli() -> None:
 @click.option("--skip-ai", is_flag=True, help="Skip AI-enhanced analysis (local only)")
 @click.option("--format", "-f", "formats", multiple=True, default=["md", "html"],
               type=click.Choice(["md", "html", "sarif"]), help="Output formats (default: md, html; optional: sarif)")
+@click.option("--longinus-json", type=click.Path(exists=True, dir_okay=False), default=None,
+              help="Optional LONGINUS Shield JSON report path to fuse 4-Stack SAST, Craft Profile & ECDSA attestation")
 def analyze(
     target: str,
     name: str | None,
@@ -52,6 +54,7 @@ def analyze(
     skip_git: bool,
     skip_ai: bool,
     formats: tuple[str, ...],
+    longinus_json: str | None = None,
 ) -> None:
     """Run technical due diligence on a project.
 
@@ -148,6 +151,13 @@ def analyze(
                 skip_git=skip_git,
                 skip_ai=skip_ai,
             )
+            if longinus_json:
+                from due_diligence_engine.analyze.longinus_bridge import apply_longinus_evidence
+                try:
+                    apply_longinus_evidence(result, longinus_json)
+                except ValueError as exc:
+                    console.print(f"[red]LONGINUS JSON error: {exc}[/red]")
+                    sys.exit(1)
             progress.update(task, description="Analysis complete")
 
             # Generate reports
@@ -231,6 +241,12 @@ _ALL_20_LANGS = [
     default=False,
     help="Output raw consulting prompt text instead of directly generating the PDF",
 )
+@click.option(
+    "--longinus-json",
+    type=click.Path(exists=True, dir_okay=False),
+    default=None,
+    help="Optional LONGINUS Shield JSON report path to fuse 4-Stack SAST, Craft Profile & ECDSA attestation",
+)
 def prompt(
     target: str,
     name: str | None,
@@ -246,6 +262,7 @@ def prompt(
     industry: str = "auto",
     interactive: bool = False,
     prompt_only: bool = False,
+    longinus_json: str | None = None,
 ) -> None:
     """Generate an Atlas DDE consulting PDF (with --pdf) or IDE prompt.
 
@@ -389,6 +406,13 @@ def prompt(
                 skip_git=skip_git,
                 skip_ai=True,
             )
+            if longinus_json:
+                from due_diligence_engine.analyze.longinus_bridge import apply_longinus_evidence
+                try:
+                    apply_longinus_evidence(result, longinus_json)
+                except ValueError as exc:
+                    console.print(f"[red]LONGINUS JSON error: {exc}[/red]")
+                    sys.exit(1)
             if industry and industry.lower() != "auto":
                 from due_diligence_engine.score.scorer import Scorer
                 result.code_analysis.complexity_metrics["industry_override"] = industry.lower()
@@ -1154,6 +1178,12 @@ def sbom_cmd(target: str, output: str | None) -> None:
     ),
     help="Industry-specific domain evaluation pack (auto-detected if 'auto')",
 )
+@click.option(
+    "--longinus-json",
+    type=click.Path(exists=True, dir_okay=False),
+    default=None,
+    help="Optional LONGINUS Shield JSON report path to fuse 4-Stack SAST, Craft Profile & ECDSA attestation",
+)
 def audit_cmd(
     target: str,
     name: str | None,
@@ -1164,6 +1194,7 @@ def audit_cmd(
     pdf: bool,
     urls: tuple[str, ...],
     industry: str = "auto",
+    longinus_json: str | None = None,
 ) -> None:
     """Run a 100% Read-Only 1-command audit and output scores, patches, and PDF."""
     ctx = click.get_current_context()
@@ -1186,6 +1217,7 @@ def audit_cmd(
         industry=industry,
         interactive=False,
         prompt_only=False,
+        longinus_json=longinus_json,
     )
 
 
@@ -1384,6 +1416,33 @@ def _display_score_summary(result, score, *, lang: str = "en") -> None:
                 _extract_one_line_fix(flag),
             )
         console.print(rf_tbl)
+
+    # 6. LONGINUS 4-Stack Shield & Craft Evidence Bridge Summary (when fused)
+    ls = getattr(result, "longinus_summary", None)
+    if ls is not None:
+        l_tbl = Table(title="LONGINUS 4-Stack Shield & Craft Evidence", border_style="#059669")
+        l_tbl.add_column("Metric", style="bold")
+        l_tbl.add_column("Value")
+        l_tbl.add_row(
+            "Overall Defense Score",
+            f"[bold #059669]{ls.overall_defense_score:.1f} / 100[/bold #059669]"
+            + (f"  (Hygiene: {ls.hygiene_score:.0f}/100)" if ls.hygiene_score is not None else ""),
+        )
+        l_tbl.add_row(
+            "Craft Archetype (4-Axis)",
+            f"{ls.craft_archetype_id or 'N/A'} — "
+            f"Algo {ls.algorithmic_depth_score:.0f} / Test {ls.testability_score:.0f} / "
+            f"Det {ls.determinism_score:.0f} / Sec {ls.security_boundary_score:.0f}",
+        )
+        l_tbl.add_row(
+            "Findings (C/H/M/L)",
+            f"{ls.findings_count} (C:{ls.critical_count} / H:{ls.high_count} / M:{ls.medium_count} / L:{ls.low_count})",
+        )
+        l_tbl.add_row(
+            "ECDSA P-256 Destruction Cert",
+            f"{ls.destruction_certificate_id or 'N/A'} ({'VERIFIED' if ls.destruction_verified else 'UNVERIFIED'})",
+        )
+        console.print(l_tbl)
 
 
 def _detect_ai_terminal() -> bool:

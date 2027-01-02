@@ -1171,3 +1171,150 @@ def test_go_core_project_name_license_filter_and_cli_pdf_parity(tmp_path, monkey
     assert "実装済" not in res_en.output
     assert "一部のみ" not in res_en.output
     assert "未実装" not in res_en.output
+
+
+# ===========================================================================
+# 22. Apex P1/P5: uv.lock Transitive SBOM & LONGINUS JSON Bridge E2E Tests
+# ===========================================================================
+def test_longinus_json_bridge_cli_mcp_sbom_and_20lang_pdf(tmp_path, monkeypatch):
+    """Verify LONGINUS JSON bridge (clean + hostile + redaction + symlink reject), MCP, PDF (en/ja/ar), and uv.lock SBOM."""
+    import json
+    from pathlib import Path
+
+    from due_diligence_engine.analyze.longinus_bridge import parse_longinus_payload
+    from due_diligence_engine.api import generate_sbom
+    from due_diligence_engine.mcp_server import handle_mcp_message
+
+    # 1. Clean LONGINUS report JSON
+    clean_payload = {
+        "auditId": "audit-clean-123",
+        "auditedAt": "2027-01-02T05:00:00Z",
+        "scannedFiles": 77,
+        "overallDefenseScore": 98,
+        "hygieneScore": 100,
+        "craftProfile": {
+            "archetypeId": "SOVEREIGN_ARCHITECT",
+            "archetypeLabel": "Sovereign Architect",
+            "dimensions": {
+                "algorithmicDepthScore": 100,
+                "testabilityScore": 100,
+                "determinismScore": 100,
+                "securityBoundaryScore": 100,
+            },
+        },
+        "stackSummaries": [
+            {
+                "stack": "python-go-cloud",
+                "label": "Python / Go / Cloud Run",
+                "detectedFiles": 40,
+                "evaluated": True,
+                "defenseScore": 100,
+                "criticalCount": 0,
+                "highCount": 0,
+                "mediumCount": 0,
+                "lowCount": 0,
+                "verifiedControls": ["Deterministic Language Lockfile Present"],
+            }
+        ],
+        "findings": [],
+        "destructionCertificate": {"certificateId": "cert-ecdsa-999", "verified": True},
+    }
+    clean_json_path = tmp_path / "longinus_clean.json"
+    clean_json_path.write_text(json.dumps(clean_payload), encoding="utf-8")
+
+    summary, flags = parse_longinus_payload(clean_json_path)
+    assert summary.overall_defense_score == 98.0
+    assert summary.hygiene_score == 100.0
+    assert summary.craft_archetype_id == "SOVEREIGN_ARCHITECT"
+    assert summary.destruction_verified is True
+    assert "Deterministic Language Lockfile Present" in summary.verified_controls
+    assert flags == []
+
+    # 2. Hostile payload: CRITICAL finding + secret scrubbing + invalid/symlink rejection
+    fake_secret = "sk-proj-" + ("Ab12Cd34Ef56Gh78Ij90Kl12")
+    hostile_payload = {
+        "auditId": "audit-hostile-456",
+        "overallDefenseScore": 45,
+        "findings": [
+            {
+                "ruleId": "LNG-SEC-001",
+                "severity": "critical",
+                "title": f"Hardcoded key {fake_secret}",
+                "rootCause": f"Exposed token {fake_secret}",
+                "defensivePatch": "Move to Secret Manager",
+                "filePath": "src/auth.py",
+                "line": 12,
+            }
+        ],
+    }
+    h_sum, h_flags = parse_longinus_payload(hostile_payload)
+    assert h_sum.critical_count == 1
+    assert len(h_flags) == 1
+    assert h_flags[0].severity.value == "critical"
+    assert fake_secret not in h_flags[0].title
+    assert "[REDACTED:API_KEY:" in h_flags[0].title
+
+    with pytest.raises(ValueError, match="Invalid LONGINUS"):
+        parse_longinus_payload({"unrelated": True})
+
+    link_path = tmp_path / "symlink_longinus.json"
+    try:
+        link_path.symlink_to(clean_json_path)
+    except OSError:
+        link_path = None
+    if link_path is not None:
+        with pytest.raises(ValueError, match="symlinked|unreadable|missing"):
+            parse_longinus_payload(link_path)
+
+    # 3. CLI `dde audit --longinus-json` renders PDF cleanly in en, ja, and ar (RTL)
+    sample_repo = tmp_path / "bridge_repo"
+    sample_repo.mkdir()
+    (sample_repo / "app.py").write_text("def hello() -> str:\n    return 'hi'\n", encoding="utf-8")
+    (sample_repo / "test_app.py").write_text("from app import hello\ndef test_h():\n    assert hello() == 'hi'\n", encoding="utf-8")
+    (sample_repo / "README.md").write_text("# Bridge Repo\nTested service.\n", encoding="utf-8")
+
+    runner = CliRunner()
+    for lang_code in ("en", "ja", "ar"):
+        out_pdf = tmp_path / f"bridge_{lang_code}.pdf"
+        res = runner.invoke(
+            cli,
+            ["audit", str(sample_repo), "--longinus-json", str(clean_json_path), "--lang", lang_code, "-o", str(out_pdf)],
+        )
+        assert res.exit_code == 0, f"dde audit --longinus-json ({lang_code}) failed: {res.output}"
+        assert out_pdf.is_file() and out_pdf.read_bytes().startswith(b"%PDF-") and out_pdf.stat().st_size > 10000
+        assert "SOVEREIGN_ARCHITECT" in res.output
+
+    # 4. MCP dde_prepare_audit fuses LONGINUS evidence into session metadata
+    mcp_prep = handle_mcp_message({
+        "jsonrpc": "2.0",
+        "id": 77,
+        "method": "tools/call",
+        "params": {
+            "name": "dde_prepare_audit",
+            "arguments": {
+                "target": str(sample_repo),
+                "skip_git": True,
+                "longinus_json": hostile_payload,
+            },
+        },
+    })
+    assert mcp_prep is not None and not mcp_prep["result"]["isError"]
+    prep_sc = mcp_prep["result"]["structuredContent"]
+    assert prep_sc["longinus_defense_score"] == 45.0
+    assert prep_sc["provisional_score"] <= 40.0  # CRITICAL cap applied deterministically
+    handle_mcp_message({
+        "jsonrpc": "2.0",
+        "id": 78,
+        "method": "tools/call",
+        "params": {"name": "dde_close_audit", "arguments": {"audit_id": prep_sc["audit_id"]}},
+    })
+
+    # 5. Live CycloneDX 1.6 SBOM enriched from repo uv.lock
+    repo_root = Path(__file__).resolve().parent.parent
+    bom = generate_sbom(repo_root)
+    props = {p["name"]: p["value"] for p in bom["metadata"]["properties"]}
+    assert props["atlas:dde:has_lockfile"] == "true"
+    assert props["atlas:dde:eo_14028_compliant"] == "true"
+    assert len(bom["components"]) >= 45
+    assert all(c["manifest"] == "uv.lock" for c in bom["components"])
+

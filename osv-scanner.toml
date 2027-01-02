@@ -1,0 +1,7 @@
+# OSV-Scanner configuration for Atlas DDE (Due Diligence Engine)
+# Every suppression MUST be time-bounded and backed by an AST reachability invariant test.
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-04-01
+reason = "Upstream pillow 13.0.0 (transitive via reportlab>=5.2.0) has no fixed PyPI release yet (CVE-2026-137940, MODERATE, ImageMath integer division). AST invariant test in tests/test_zero_drift_invariants.py guarantees 0 PIL/ImageMath imports in due_diligence_engine/ (0% reachability)."

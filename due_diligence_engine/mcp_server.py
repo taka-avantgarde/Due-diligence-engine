@@ -68,6 +68,10 @@ MCP_TOOLS: list[dict[str, Any]] = [
                     "description": "Skip git forensics history analysis. Default: False.",
                     "default": False,
                 },
+                "longinus_json": {
+                    "type": ["string", "object", "null"],
+                    "description": "Optional LONGINUS Shield JSON file path or JSON object to fuse 4-Stack defense posture and Craft Profile into the audit session.",
+                },
             },
             "required": ["target"],
         },
